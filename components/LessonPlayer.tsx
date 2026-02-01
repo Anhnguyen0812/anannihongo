@@ -162,6 +162,24 @@ export default function LessonPlayer({
         setIframeLoaded(false)
     }, [currentLesson.id])
 
+    // Helper function to get video embed URL
+    // Supports both Google Drive and YouTube videos
+    // YouTube videos are stored with 'yt:' prefix in drive_file_id
+    const getVideoEmbedUrl = (lesson: Lesson): string | null => {
+        if (!lesson.drive_file_id) return null
+        
+        // Check if it's a YouTube video (prefixed with 'yt:')
+        if (lesson.drive_file_id.startsWith('yt:')) {
+            const youtubeId = lesson.drive_file_id.slice(3) // Remove 'yt:' prefix
+            return `https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1`
+        }
+        
+        // Default: Google Drive
+        return `https://drive.google.com/file/d/${lesson.drive_file_id}/preview`
+    }
+
+    const videoEmbedUrl = getVideoEmbedUrl(currentLesson)
+
     // Flatten lessons based on sorted tree structure
     const sortedFlatLessons = useMemo(() => {
         const getSortedFlatLessons = (organized: OrganizedLessons): Lesson[] => {
@@ -354,9 +372,9 @@ export default function LessonPlayer({
                                 )}
 
                                 <iframe
-                                    src={`https://drive.google.com/file/d/${currentLesson.drive_file_id}/preview`}
+                                    src={videoEmbedUrl || ''}
                                     className={`w-full h-full transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
-                                    allow="autoplay"
+                                    allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                     allowFullScreen
                                     onLoad={() => setIframeLoaded(true)}
                                 />

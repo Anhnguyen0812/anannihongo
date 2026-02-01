@@ -44,7 +44,6 @@ For complete design system documentation, see [DESIGN_SYSTEM.md](./DESIGN_SYSTEM
 1. Clone the repository:
 ```bash
 git clone <your-repo-url>
-cd Web-prj
 ```
 
 2. Install dependencies:
