@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useMemo, memo } from 'react'
+import { useState, useEffect, useMemo, memo, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check, ChevronRight, ChevronLeft, FileText, Video, Menu, X, CheckCircle2, ChevronDown, Folder, Home, BookOpen, GraduationCap, User } from 'lucide-react'
+import { Check, ChevronRight, ChevronLeft, FileText, Video, Menu, X, CheckCircle2, ChevronDown, Folder, Home, BookOpen, GraduationCap, User, Keyboard } from 'lucide-react'
 import { completeLesson, uncompleteLesson } from '@/app/learn/actions'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -155,32 +155,43 @@ export default function LessonPlayer({
     const [isCompleting, setIsCompleting] = useState(false)
     const [sidebarOpen, setSidebarOpen] = useState(true)
     const [iframeLoaded, setIframeLoaded] = useState(false)
+    const [showShortcuts, setShowShortcuts] = useState(false)
+    const [isPlaying, setIsPlaying] = useState(false)
+    const [isMuted, setIsMuted] = useState(false)
     const router = useRouter()
+    
+    // Refs
+    const playerContainerRef = useRef<HTMLDivElement>(null)
+    const youtubeIframeRef = useRef<HTMLIFrameElement>(null)
+
+    // Check if current lesson is a YouTube video
+    const isYouTubeVideo = currentLesson.drive_file_id?.startsWith('yt:')
+    const youtubeVideoId = isYouTubeVideo ? currentLesson.drive_file_id?.slice(3) : null
 
     // Reset loading state when lesson changes
     useEffect(() => {
         setIframeLoaded(false)
+        setIsPlaying(false)
+        setIsMuted(false)
     }, [currentLesson.id])
 
-    // Helper function to get video embed URL
-    // Supports both Google Drive and YouTube videos
-    // YouTube videos are stored with 'yt:' prefix in drive_file_id
-    const getVideoEmbedUrl = (lesson: Lesson): string | null => {
-        if (!lesson.drive_file_id) return null
-        
-        // Check if it's a YouTube video (prefixed with 'yt:')
-        if (lesson.drive_file_id.startsWith('yt:')) {
-            const youtubeId = lesson.drive_file_id.slice(3) // Remove 'yt:' prefix
-            return `https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1`
+    // Control YouTube via postMessage API
+
+    // Control YouTube via postMessage API
+    const sendYouTubeCommand = useCallback((command: string, args?: any) => {
+        if (youtubeIframeRef.current?.contentWindow) {
+            youtubeIframeRef.current.contentWindow.postMessage(
+                JSON.stringify({
+                    event: 'command',
+                    func: command,
+                    args: args || []
+                }),
+                '*'
+            )
         }
-        
-        // Default: Google Drive
-        return `https://drive.google.com/file/d/${lesson.drive_file_id}/preview`
-    }
+    }, [])
 
-    const videoEmbedUrl = getVideoEmbedUrl(currentLesson)
-
-    // Flatten lessons based on sorted tree structure
+    // Flatten lessons based on sorted tree structure (moved before handleKeyPress)
     const sortedFlatLessons = useMemo(() => {
         const getSortedFlatLessons = (organized: OrganizedLessons): Lesson[] => {
             let lessons: Lesson[] = []
@@ -208,6 +219,106 @@ export default function LessonPlayer({
 
         return getSortedFlatLessons(organizedLessons)
     }, [organizedLessons])
+
+    // Keyboard shortcuts handler - uses postMessage for YouTube control
+    const handleKeyPress = useCallback((e: KeyboardEvent) => {
+        // Don't trigger shortcuts when typing in input fields
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+            return
+        }
+        
+        switch (e.key.toLowerCase()) {
+            case ' ': // Space - Play/Pause
+            case 'k': // K - Play/Pause (YouTube style)
+                e.preventDefault()
+                if (isYouTubeVideo) {
+                    // Toggle play/pause using internal state
+                    if (isPlaying) {
+                        sendYouTubeCommand('pauseVideo')
+                        setIsPlaying(false)
+                    } else {
+                        sendYouTubeCommand('playVideo')
+                        setIsPlaying(true)
+                    }
+                }
+                break
+                
+            case 'm': // M - Mute/Unmute
+                e.preventDefault()
+                if (isYouTubeVideo) {
+                    if (isMuted) {
+                        sendYouTubeCommand('unMute')
+                        setIsMuted(false)
+                    } else {
+                        sendYouTubeCommand('mute')
+                        setIsMuted(true)
+                    }
+                }
+                break
+                
+            case 'f': // F - Fullscreen
+                e.preventDefault()
+                if (playerContainerRef.current) {
+                    if (document.fullscreenElement) {
+                        document.exitFullscreen()
+                    } else {
+                        playerContainerRef.current.requestFullscreen()
+                    }
+                }
+                break
+                
+            case '?': // ? - Show shortcuts
+                e.preventDefault()
+                setShowShortcuts(prev => !prev)
+                break
+                
+            case 'n': // N - Next lesson
+                e.preventDefault()
+                {
+                    const idx = sortedFlatLessons.findIndex(l => l.id === currentLesson.id)
+                    const next = idx < sortedFlatLessons.length - 1 ? sortedFlatLessons[idx + 1] : null
+                    if (next) {
+                        router.push(`/learn/${course.id}/${next.id}`)
+                    }
+                }
+                break
+                
+            case 'p': // P - Previous lesson
+                e.preventDefault()
+                {
+                    const idx = sortedFlatLessons.findIndex(l => l.id === currentLesson.id)
+                    const prev = idx > 0 ? sortedFlatLessons[idx - 1] : null
+                    if (prev) {
+                        router.push(`/learn/${course.id}/${prev.id}`)
+                    }
+                }
+                break
+        }
+    }, [isYouTubeVideo, isPlaying, isMuted, router, course.id, sortedFlatLessons, currentLesson.id, sendYouTubeCommand])
+
+    // Add keyboard event listener
+    useEffect(() => {
+        window.addEventListener('keydown', handleKeyPress)
+        return () => window.removeEventListener('keydown', handleKeyPress)
+    }, [handleKeyPress])
+
+    // Helper function to get video embed URL
+    // Supports both Google Drive and YouTube videos
+    // YouTube videos are stored with 'yt:' prefix in drive_file_id
+    const getVideoEmbedUrl = (lesson: Lesson): string | null => {
+        if (!lesson.drive_file_id) return null
+        
+        // Check if it's a YouTube video (prefixed with 'yt:')
+        if (lesson.drive_file_id.startsWith('yt:')) {
+            const youtubeId = lesson.drive_file_id.slice(3) // Remove 'yt:' prefix
+            return `https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1`
+        }
+        
+        // Default: Google Drive
+        return `https://drive.google.com/file/d/${lesson.drive_file_id}/preview`
+    }
+
+    const videoEmbedUrl = getVideoEmbedUrl(currentLesson)
 
     const handleComplete = async () => {
         setIsCompleting(true)
@@ -332,7 +443,10 @@ export default function LessonPlayer({
 
                         {/* Video Player Container */}
                         <div className="flex-1 flex flex-col justify-center min-h-0">
-                            <div className="aspect-video bg-black rounded-lg overflow-hidden shadow-xl ring-1 ring-border/50 w-full max-h-full relative group">
+                            <div 
+                                ref={playerContainerRef}
+                                className="aspect-video bg-black rounded-lg overflow-hidden shadow-xl ring-1 ring-border/50 w-full max-h-full relative group"
+                            >
 
                                 {/* Loading Spinner for Video */}
                                 {!iframeLoaded && (
@@ -371,13 +485,39 @@ export default function LessonPlayer({
                                     </div>
                                 )}
 
-                                <iframe
-                                    src={videoEmbedUrl || ''}
-                                    className={`w-full h-full transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
-                                    allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                    allowFullScreen
-                                    onLoad={() => setIframeLoaded(true)}
-                                />
+                                {/* Video Player - YouTube iframe with enablejsapi for postMessage control */}
+                                {isYouTubeVideo ? (
+                                    <iframe
+                                        ref={youtubeIframeRef}
+                                        src={`https://www.youtube.com/embed/${youtubeVideoId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1`}
+                                        className={`w-full h-full transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
+                                        allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                        allowFullScreen
+                                        onLoad={() => setIframeLoaded(true)}
+                                    />
+                                ) : (
+                                    <iframe
+                                        src={videoEmbedUrl || ''}
+                                        className={`w-full h-full transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
+                                        allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                        allowFullScreen
+                                        onLoad={() => setIframeLoaded(true)}
+                                    />
+                                )}
+
+                                {/* Keyboard Shortcuts Hint - shows on hover */}
+                                {isYouTubeVideo && (
+                                    <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button
+                                            onClick={() => setShowShortcuts(true)}
+                                            className="flex items-center gap-1.5 px-2 py-1 bg-black/70 hover:bg-black/90 text-white text-xs rounded-md transition-colors"
+                                            title="Phím tắt (?)"
+                                        >
+                                            <Keyboard className="h-3 w-3" />
+                                            <span>Phím tắt</span>
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -479,10 +619,105 @@ export default function LessonPlayer({
                 </AnimatePresence>
             </div>
 
+            {/* Keyboard Shortcuts Modal */}
+            <AnimatePresence>
+                {showShortcuts && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+                        onClick={() => setShowShortcuts(false)}
+                    >
+                        <motion.div
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[80vh] overflow-auto"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="p-4 border-b border-border flex items-center justify-between sticky top-0 bg-white rounded-t-xl">
+                                <h2 className="font-bold text-lg flex items-center gap-2">
+                                    <Keyboard className="h-5 w-5 text-primary" />
+                                    Phím tắt Video
+                                </h2>
+                                <button
+                                    onClick={() => setShowShortcuts(false)}
+                                    className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
+                            </div>
+                            
+                            <div className="p-4 space-y-4">
+                                {/* Playback */}
+                                <div>
+                                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Phát lại</h3>
+                                    <div className="space-y-2">
+                                        <ShortcutRow keys={['Space', 'K']} description="Phát / Tạm dừng" />
+                                    </div>
+                                </div>
+                                
+                                {/* Volume */}
+                                <div>
+                                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Âm lượng</h3>
+                                    <div className="space-y-2">
+                                        <ShortcutRow keys={['M']} description="Tắt / Bật tiếng" />
+                                    </div>
+                                </div>
+                                
+                                {/* Display */}
+                                <div>
+                                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Hiển thị</h3>
+                                    <div className="space-y-2">
+                                        <ShortcutRow keys={['F']} description="Toàn màn hình" />
+                                    </div>
+                                </div>
+                                
+                                {/* Navigation */}
+                                <div>
+                                    <h3 className="text-sm font-semibold text-muted-foreground mb-2">Điều hướng</h3>
+                                    <div className="space-y-2">
+                                        <ShortcutRow keys={['N']} description="Bài tiếp theo" />
+                                        <ShortcutRow keys={['P']} description="Bài trước" />
+                                        <ShortcutRow keys={['?']} description="Hiện / Ẩn phím tắt" />
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="p-4 border-t border-border bg-gray-50 rounded-b-xl">
+                                <p className="text-xs text-muted-foreground text-center">
+                                    💡 Dùng các phím tắt trên YouTube bằng cách click vào video trước
+                                </p>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Chatbot with lesson context including video/file link */}
             <Chatbot
                 screenContext={`Khóa: ${course?.title?.slice(0, 30)}. Bài: ${currentLesson.title?.slice(0, 50)}. Link: https://drive.google.com/file/d/${currentLesson.drive_file_id}/view`}
             />
+        </div>
+    )
+}
+
+// Helper component for shortcut rows
+function ShortcutRow({ keys, description }: { keys: string[], description: string }) {
+    return (
+        <div className="flex items-center justify-between">
+            <span className="text-sm">{description}</span>
+            <div className="flex items-center gap-1">
+                {keys.map((key, i) => (
+                    <span key={i}>
+                        <kbd className="px-2 py-1 text-xs font-mono bg-gray-100 border border-gray-300 rounded shadow-sm">
+                            {key}
+                        </kbd>
+                        {i < keys.length - 1 && <span className="mx-1 text-muted-foreground">/</span>}
+                    </span>
+                ))}
+            </div>
         </div>
     )
 }
