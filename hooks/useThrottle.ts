@@ -14,7 +14,7 @@ export function useThrottle<T extends (...args: unknown[]) => unknown>(
     const lastArgs = useRef<unknown[]>([])
 
     return useCallback(
-        ((...args: unknown[]) => {
+        (...args: unknown[]) => {
             const now = Date.now()
             lastArgs.current = args
 
@@ -22,9 +22,9 @@ export function useThrottle<T extends (...args: unknown[]) => unknown>(
                 lastCall.current = now
                 return callback(...args)
             }
-        }) as T,
+        },
         [callback, delay]
-    )
+    ) as T
 }
 
 /**
@@ -39,7 +39,7 @@ export function useThrottleWithTrailing<T extends (...args: unknown[]) => unknow
     const timeoutRef = useRef<NodeJS.Timeout | null>(null)
 
     return useCallback(
-        ((...args: unknown[]) => {
+        (...args: unknown[]) => {
             const now = Date.now()
 
             // Clear any pending trailing call
@@ -58,7 +58,7 @@ export function useThrottleWithTrailing<T extends (...args: unknown[]) => unknow
                     callback(...args)
                 }, delay - (now - lastCall.current))
             }
-        }) as T,
+        },
         [callback, delay]
-    )
+    ) as T
 }

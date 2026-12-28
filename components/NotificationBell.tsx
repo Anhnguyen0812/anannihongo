@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createAdminClient } from '@/utils/supabase/admin-client'
 import type { NotificationWithStatus } from '@/types/supabase'
 import { Bell, X, Info, BookOpen, Megaphone } from 'lucide-react'
 import { useToast, ToastType } from './ToastNotification'
-import { getNotificationSoundEnabled, setNotificationVolume, setNotificationSoundEnabled } from '@/hooks/useRealtimeNotifications'
+import { getNotificationSoundEnabled } from '@/hooks/useRealtimeNotifications'
 
 // Đường dẫn file âm thanh thông báo
 const NOTIFICATION_SOUND_URL = '/audio/noti.mp3'
@@ -54,76 +54,6 @@ export default function NotificationBell() {
     const supabase = createAdminClient()
     const { addToast } = useToast()
 
-    // Request browser notification permission
-    const requestNotificationPermission = useCallback(async () => {
-        if (!('Notification' in window)) {
-            return false
-        }
-
-
-        if (Notification.permission === 'granted') {
-            permissionRef.current = 'granted'
-            return true
-        }
-
-        if (Notification.permission !== 'denied') {
-            const permission = await Notification.requestPermission()
-            permissionRef.current = permission
-            return permission === 'granted'
-        }
-
-        return false
-    }, [])
-
-    // Phát âm thanh thông báo tùy chỉnh
-    const playNotificationSound = useCallback(() => {
-        try {
-            if (!getNotificationSoundEnabled()) return // Không phát nếu đã tắt
-            
-            if (notificationAudio) {
-                notificationAudio.currentTime = 0
-                notificationAudio.play().catch(() => {})
-            }
-        } catch (error) {
-            // Silent fail
-        }
-    }, [])
-
-    // Show browser notification popup
-    const showBrowserNotification = useCallback((title: string, body: string, id: number) => {
-        if (permissionRef.current !== 'granted') return
-        
-        // Phát âm thanh tùy chỉnh
-        playNotificationSound()
-        
-        const notification = new Notification(title, {
-            body: body,
-            icon: '/logo.svg',
-            badge: '/logo.svg',
-            tag: `notification-${id}`,
-            silent: true, // Tắt âm thanh mặc định của Windows
-        })
-        notification.onclick = () => {
-            window.focus()
-            setIsOpen(true)
-            notification.close()
-        }
-        setTimeout(() => notification.close(), 5000)
-    }, [playNotificationSound])
-
-    // Show in-app toast notification
-    const showToastNotification = useCallback((title: string, content: string, type: string) => {
-        const toastType: ToastType = type === 'course' ? 'course'
-            : type === 'announcement' ? 'announcement'
-                : 'general'
-        addToast({
-            title,
-            message: content,
-            type: toastType,
-            duration: 6000,
-        })
-    }, [addToast])
-
     // Fetch notifications
     async function fetchNotifications() {
         const { data: { user } } = await supabase.auth.getUser()
@@ -168,8 +98,8 @@ export default function NotificationBell() {
 
     // Setup event listeners
     useEffect(() => {
-        fetchNotifications()
-        requestNotificationPermission()
+        const timer=setTimeout(fetchNotifications,0)
+        if ('Notification' in window) permissionRef.current=Notification.permission
 
         function handleClickOutside(event: MouseEvent) {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -178,7 +108,7 @@ export default function NotificationBell() {
         }
 
         document.addEventListener('mousedown', handleClickOutside)
-        return () => document.removeEventListener('mousedown', handleClickOutside)
+        return () => {clearTimeout(timer);document.removeEventListener('mousedown', handleClickOutside)}
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
@@ -245,7 +175,7 @@ export default function NotificationBell() {
                                 }
                                 setTimeout(() => browserNotif.close(), 5000)
                             }
-                        } catch (e) {
+                        } catch {
                             // Browser notification không khả dụng, nhưng toast vẫn hiển thị
                         }
 

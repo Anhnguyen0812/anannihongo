@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion"
 import { LogOut, BookOpen, User, Menu, X, Loader2, Sparkles, Rocket } from "lucide-react"
 import Link from "next/link"
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from "react"
 import { signOut } from "@/app/login/actions"
 import type { Profile } from "@/types/supabase"
@@ -19,7 +20,7 @@ interface NavbarProps {
 }
 
 export default function Navbar({ user: propUser, profile: propProfile }: NavbarProps) {
-    const { data: authData, isLoading } = useAuth()
+    const { data: authData, isLoading } = useAuth(propUser === undefined || propProfile === undefined)
 
     // Ưu tiên props truyền vào (nếu có), nếu không thì dùng data từ hook
     // Note: Nếu parent component (Page) là static thì sẽ không truyền props, lúc đó dùng hook
@@ -30,24 +31,12 @@ export default function Navbar({ user: propUser, profile: propProfile }: NavbarP
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
     const [isLoggingOut, setIsLoggingOut] = useState(false)
 
+    const queryClient = useQueryClient()
     const handleLogout = () => {
         setIsLoggingOut(true)
-
-        // Xóa tất cả cache trong localStorage
-        if (typeof window !== 'undefined') {
-            localStorage.clear()
-            sessionStorage.clear()
-
-            // Xóa cache của React Query nếu có
-            try {
-                const queryClient = (window as any).__REACT_QUERY_CLIENT__
-                if (queryClient) {
-                    queryClient.clear()
-                }
-            } catch (e) {
-                // Ignore errors
-            }
-        }
+        localStorage.removeItem('anan-chat-history')
+        sessionStorage.removeItem('anan-chat-history')
+        queryClient.clear()
     }
 
     return (
@@ -84,7 +73,10 @@ export default function Navbar({ user: propUser, profile: propProfile }: NavbarP
                                 <Sparkles className="h-4 w-4 group-hover:scale-110 transition-transform" />
                                 <span>Luyện tập</span>
                             </button>
-                            <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform translate-y-2 group-hover:translate-y-0">
+                            <div className="absolute top-full left-0 w-48 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden invisible group-hover:visible group-focus-within:visible">
+                                <Link href="/practice/exercises" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:bg-indigo-50">
+                                    <BookOpen className="h-4 w-4" aria-hidden="true" /> Bài tập N5–N4
+                                </Link>
                                 <Link href="/practice/kana" className="block px-4 py-3 text-sm text-gray-700 hover:bg-rose-50 hover:text-rose-600 transition-colors">
                                     ✍️ Bảng chữ cái
                                 </Link>
@@ -286,6 +278,13 @@ export default function Navbar({ user: propUser, profile: propProfile }: NavbarP
                                 {/* Mobile Practice Links */}
                                 <div className="space-y-1">
                                     <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Luyện tập</div>
+                                    <Link
+                                        href="/practice/exercises"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="ml-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                                    >
+                                        <BookOpen className="h-4 w-4" aria-hidden="true" /> Bài tập N5–N4
+                                    </Link>
                                     <Link
                                         href="/practice/kana"
                                         onClick={() => setIsMenuOpen(false)}

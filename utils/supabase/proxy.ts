@@ -82,7 +82,9 @@ export async function updateSession(request: NextRequest) {
 
     // Protected routes that require authentication
     const protectedPaths = ['/learn', '/profile', '/dashboard', '/practice']
-    const isProtectedPath = protectedPaths.some(path =>
+    // The exercise bank is public and a practice session only lives in the browser.
+    const isExercisePractice = request.nextUrl.pathname === '/practice/exercises'
+    const isProtectedPath = !isExercisePractice && protectedPaths.some(path =>
         request.nextUrl.pathname.startsWith(path)
     )
 
@@ -91,7 +93,8 @@ export async function updateSession(request: NextRequest) {
         // Redirect to login page with return URL
         const url = request.nextUrl.clone()
         url.pathname = '/login'
-        url.searchParams.set('redirectTo', request.nextUrl.pathname)
+        url.search = ''
+        url.searchParams.set('redirectTo', request.nextUrl.pathname + request.nextUrl.search)
         return NextResponse.redirect(url)
     }
 

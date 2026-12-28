@@ -1,0 +1,5 @@
+.env
+.env.*
+*.csv
+REVIEW.md
+tests/

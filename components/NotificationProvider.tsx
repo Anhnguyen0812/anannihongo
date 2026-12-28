@@ -1,7 +1,5 @@
 'use client'
 
-import { useEffect } from 'react'
-import { createAdminClient } from '@/utils/supabase/admin-client'
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications'
 
 /**

@@ -24,9 +24,9 @@ export const config = {
          * - _next/static (static files)
          * - _next/image (image optimization files)
          * - favicon.ico (favicon file)
-         * - public folder
-         * - api routes (optional, remove if you want to protect API routes)
+         * - versioned public PDF.js assets
+         * - lesson PDF requests (the handler authenticates every request, including ranges)
          */
-        '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+        '/((?!_next/static|_next/image|favicon.ico|api/pdf-assets/|api/lesson-pdf/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     ],
 }

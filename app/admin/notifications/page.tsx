@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createAdminClient } from '@/utils/supabase/admin-client'
 import type { Notification, Profile } from '@/types/supabase'
 import { Plus, Trash2, X, Send, Bell, Users, Globe, Search } from 'lucide-react'
@@ -22,11 +22,8 @@ export default function AdminNotificationsPage() {
 
     const supabase = createAdminClient()
 
-    useEffect(() => {
-        fetchData()
-    }, [])
 
-    async function fetchData() {
+    const fetchData=useCallback(async () => {
         const [notificationsResult, usersResult] = await Promise.all([
             supabase.from('notifications').select('*').order('created_at', { ascending: false }),
             supabase.from('profiles').select('*').order('full_name', { ascending: true }),
@@ -35,7 +32,13 @@ export default function AdminNotificationsPage() {
         setNotifications(notificationsResult.data || [])
         setUsers(usersResult.data || [])
         setLoading(false)
-    }
+    },[supabase])
+
+    useEffect(()=>{
+        const timer=setTimeout(fetchData,0)
+        return ()=>clearTimeout(timer)
+    },[fetchData])
+
 
     function openModal() {
         setFormData({

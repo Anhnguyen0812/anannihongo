@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useTransition, useRef } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { User, Shield, Search, MoreVertical, Eye, Trash2, RefreshCw, Edit, Save, X } from 'lucide-react'
-import { updateUserRole, deleteUser, updateUserProfile } from './actions'
+import { User, Shield, Search, MoreVertical, Eye, RefreshCw, Edit, Save, X } from 'lucide-react'
+import { updateUserRole, updateUserProfile } from './actions'
 
 interface UserProfile {
     id: string
@@ -36,7 +36,6 @@ export default function UserManagementClient({ initialUsers }: UserManagementCli
     const [searchTerm, setSearchTerm] = useState('')
     const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'user'>('all')
     const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null)
-    const [showDeleteModal, setShowDeleteModal] = useState(false)
     const [showDetailModal, setShowDetailModal] = useState(false)
     const [showEditModal, setShowEditModal] = useState(false)
     const [actionMenuOpen, setActionMenuOpen] = useState<string | null>(null)
@@ -82,21 +81,6 @@ export default function UserManagementClient({ initialUsers }: UserManagementCli
             if (result.error) {
                 alert('Có lỗi xảy ra: ' + result.error)
             } else {
-                router.refresh()
-            }
-        })
-    }
-
-    const handleDeleteUser = async () => {
-        if (!selectedUser) return
-
-        startTransition(async () => {
-            const result = await deleteUser(selectedUser.id)
-            if (result.error) {
-                alert('Có lỗi xảy ra: ' + result.error)
-            } else {
-                setShowDeleteModal(false)
-                setSelectedUser(null)
                 router.refresh()
             }
         })
@@ -159,10 +143,9 @@ export default function UserManagementClient({ initialUsers }: UserManagementCli
             role: editForm.role
         }
         
-        console.log('Sending update data:', dataToUpdate)
 
         startTransition(async () => {
-            const result = await updateUserProfile(selectedUser.id, dataToUpdate as any)
+            const result = await updateUserProfile(selectedUser.id, dataToUpdate)
             console.log('Update result:', result)
             if (result.error) {
                 alert('Có lỗi xảy ra: ' + result.error)
@@ -172,12 +155,6 @@ export default function UserManagementClient({ initialUsers }: UserManagementCli
                 router.refresh()
             }
         })
-    }
-
-    const openDeleteModal = (user: UserProfile) => {
-        setSelectedUser(user)
-        setShowDeleteModal(true)
-        setActionMenuOpen(null)
     }
 
     return (
@@ -361,17 +338,6 @@ export default function UserManagementClient({ initialUsers }: UserManagementCli
                             <Edit className="w-4 h-4" />
                             <span>Chỉnh sửa</span>
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                const user = initialUsers.find(u => u.id === actionMenuOpen)
-                                if (user) openDeleteModal(user)
-                            }}
-                            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                        >
-                            <Trash2 className="w-4 h-4" />
-                            <span>Xóa tài khoản</span>
-                        </button>
                     </div>
                 </>
             )}
@@ -427,46 +393,6 @@ export default function UserManagementClient({ initialUsers }: UserManagementCli
                         >
                             Đóng
                         </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Delete Confirmation Modal */}
-            {showDeleteModal && selectedUser && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowDeleteModal(false)}>
-                    <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-                        <h3 className="text-lg font-bold text-zinc-900 mb-2">Xác nhận xóa tài khoản</h3>
-                        <p className="text-sm text-zinc-600 mb-4">
-                            Bạn có chắc chắn muốn xóa tài khoản của <strong>{selectedUser.full_name || selectedUser.email}</strong>? 
-                            Hành động này không thể hoàn tác.
-                        </p>
-                        
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setShowDeleteModal(false)}
-                                disabled={isPending}
-                                className="flex-1 px-4 py-2 bg-zinc-100 text-zinc-700 rounded-lg hover:bg-zinc-200 transition-colors font-medium disabled:opacity-50"
-                            >
-                                Hủy
-                            </button>
-                            <button
-                                onClick={handleDeleteUser}
-                                disabled={isPending}
-                                className="flex-1 px-4 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition-colors font-medium disabled:opacity-50 flex items-center justify-center gap-2"
-                            >
-                                {isPending ? (
-                                    <>
-                                        <RefreshCw className="w-4 h-4 animate-spin" />
-                                        Đang xóa...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Trash2 className="w-4 h-4" />
-                                        Xóa tài khoản
-                                    </>
-                                )}
-                            </button>
-                        </div>
                     </div>
                 </div>
             )}

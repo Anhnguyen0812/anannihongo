@@ -849,3 +849,4 @@
     @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/40 transition-colors;
   }
 }
+::highlight(anan) { background-color: rgb(255 210 35 / 55%); }

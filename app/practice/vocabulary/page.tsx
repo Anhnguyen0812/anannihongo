@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
+import {readPages} from '@/lib/readPages'
 import WritingWidget from '@/components/WritingWidget';
 import { speakJapanese } from '@/lib/ttsUtils';
 import {
@@ -14,7 +15,7 @@ import {
 } from '@/lib/srsUtils';
 import {
     Loader2, CheckCircle2, ChevronRight, RefreshCcw, Volume2,
-    ArrowRight, ArrowLeft, BookOpen, PenTool, Settings, X, Check
+    ArrowRight, ArrowLeft, BookOpen, PenTool, Settings, X
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -67,64 +68,30 @@ const VocabularyPracticePage = () => {
     const [userId, setUserId] = useState<string | null>(null);
     const [selectAll, setSelectAll] = useState(false);
 
-    const supabase = createClient();
+    const [supabase] = useState(createClient)
+    const [error,setError] = useState('')
+    const [reload,setReload] = useState(0)
+    const [retryAnswer,setRetryAnswer] = useState<boolean|null>(null)
+    const [counts,setCounts] = useState({right:0,wrong:0,skip:0})
 
-    // Get current user
-    useEffect(() => {
-        const getUser = async () => {
-            const { data: { user } } = await supabase.auth.getUser();
-            setUserId(user?.id || null);
-        };
-        getUser();
-    }, []);
-
-    // Fetch vocabulary and progress
-    useEffect(() => {
-        const fetchData = async () => {
-            setLoading(true);
-
-            // Fetch vocabulary
-            const { data: vocabData, error: vocabError } = await supabase
-                .from('vocabulary')
-                .select('*')
-                .eq('level', level)
-                .order('id', { ascending: true });
-
-            if (vocabError) {
-                console.error('Error fetching vocabulary:', vocabError);
-                setLoading(false);
-                return;
-            }
-
-            let wordsWithProgress: VocabularyWithProgress[] = ((vocabData as any) || []).map((w: any) => ({
-                ...w,
-                selected: false,
-            }));
-
-            // Fetch user progress if logged in
-            if (userId) {
-                const vocabIds = wordsWithProgress.map(w => w.id);
-                const { data: progressData } = await supabase
-                    .from('user_vocabulary_progress')
-                    .select('*')
-                    .eq('user_id', userId)
-                    .in('vocabulary_id', vocabIds);
-
-                if (progressData) {
-                    const progressMap = new Map((progressData as any[]).map(p => [p.vocabulary_id, p]));
-                    wordsWithProgress = wordsWithProgress.map(w => ({
-                        ...w,
-                        progress: progressMap.get(w.id),
-                    }));
-                }
-            }
-
-            setWords(wordsWithProgress);
-            setLoading(false);
-        };
-
-        fetchData();
-    }, [level, userId]);
+    useEffect(()=>{
+        let active=true
+        async function load(){
+            const {data:{user}}=await supabase.auth.getUser()
+            if(!user)throw Error()
+            const [rows,progress]=await Promise.all([
+                readPages((a,b)=>supabase.from('vocabulary').select('*').eq('level',level).order('id').range(a,b)),
+                readPages((a,b)=>supabase.from('user_vocabulary_progress').select('*').eq('user_id',user.id).order('vocabulary_id').range(a,b)),
+            ])
+            if(!active)return
+            const byId=new Map(progress.map(item=>[item.vocabulary_id,item]))
+            setWords(rows.map(word=>({...word,selected:false,progress:byId.get(word.id)})))
+            setUserId(user.id)
+            setLoading(false)
+        }
+        load().catch(()=>{if(active){setWords([]);setLoading(false);setError('Chưa tải được từ và tiến độ.')}})
+        return ()=>{active=false}
+    },[level,reload,supabase])
 
     // Pagination
     const totalPages = Math.ceil(words.length / WORDS_PER_PAGE);
@@ -162,13 +129,13 @@ const VocabularyPracticePage = () => {
     };
 
     // Get selected words for practice
-    const getWordsForPractice = useCallback(() => {
+    const getWordsForPractice = useCallback((review:boolean) => {
         let selectedWords = words.filter(w => w.selected);
 
         // If no words selected, use words due for review or new words
         if (selectedWords.length === 0) {
             selectedWords = words.filter(w => {
-                if (!w.progress) return true; // New word
+                if (!w.progress) return !review;
                 if (!settings.includeMastered && w.progress.srs_level >= 5) return false;
                 return isDueForReview(w.progress.next_review);
             });
@@ -187,10 +154,10 @@ const VocabularyPracticePage = () => {
 
     // Save progress after completing a word
     const saveProgress = async (wordId: number, isCorrect: boolean) => {
-        if (!userId) return;
+        if (!userId) throw Error();
 
         const word = practiceWords.find(w => w.id === wordId);
-        if (!word) return;
+        if (!word) throw Error();
 
         const existingProgress = word.progress;
         const newLevel = existingProgress
@@ -208,52 +175,37 @@ const VocabularyPracticePage = () => {
             last_reviewed: new Date().toISOString(),
         };
 
-        if (existingProgress?.id) {
-            await (supabase
-                .from('user_vocabulary_progress') as any)
-                .update(progressData)
-                .eq('id', existingProgress.id);
-        } else {
-            await (supabase
-                .from('user_vocabulary_progress') as any)
-                .insert(progressData);
+        const {data,error} = await supabase.from('user_vocabulary_progress')
+            .upsert(progressData,{onConflict:'user_id,vocabulary_id'}).select('*').single()
+        if(error || !data)throw Error()
+        setWords(prev=>prev.map(w=>w.id===wordId?{...w,progress:data}:w))
+    }
+
+    const busy=React.useRef(false)
+    const [saving,setSaving]=useState(false)
+    const handleNextStep = async (answer?:boolean) => {
+        if(busy.current || isCompleted)return
+        if(step==='INPUT'){setStep('TRACE');return}
+        if(step==='TRACE'){setStep('TEST');return}
+        busy.current=true
+        setSaving(true)
+        try{
+            if(answer!==undefined)await saveProgress(currentWord.id,answer)
+            setCounts(prev=>{
+                const key=answer===undefined?'skip':answer?'right':'wrong'
+                return {...prev,[key]:prev[key]+1}
+            })
+            setRetryAnswer(null)
+            setError('')
+            goToNextWord()
+        }catch{
+            setRetryAnswer(answer??null)
+            setError('Không lưu được kết quả. Hãy thử lại hoặc bỏ qua.')
+        }finally{
+            setSaving(false)
+            setTimeout(()=>{busy.current=false},300)
         }
-
-        // Update local state
-        setWords(prev => prev.map(w =>
-            w.id === wordId
-                ? { ...w, progress: { ...progressData, id: existingProgress?.id } as VocabularyProgress }
-                : w
-        ));
-    };
-
-    const isProcessingRef = React.useRef(false);
-
-    const handleNextStep = async () => {
-        if (isProcessingRef.current) return;
-        isProcessingRef.current = true;
-
-        try {
-            if (viewMode === 'learn') {
-                if (step === 'INPUT') {
-                    setStep('TRACE');
-                } else if (step === 'TRACE') {
-                    setStep('TEST');
-                } else if (step === 'TEST') {
-                    await saveProgress(currentWord.id, true);
-                    goToNextWord();
-                }
-            } else if (viewMode === 'review') {
-                await saveProgress(currentWord.id, true);
-                goToNextWord();
-            }
-        } finally {
-            // Add a small delay to prevent rapid double-clicks
-            setTimeout(() => {
-                isProcessingRef.current = false;
-            }, 500);
-        }
-    };
+    }
 
     const goToNextWord = () => {
         if (currentIndex < practiceWords.length - 1) {
@@ -265,7 +217,10 @@ const VocabularyPracticePage = () => {
     };
 
     const startPractice = (mode: ViewMode) => {
-        const wordsToLearn = getWordsForPractice();
+        const wordsToLearn = getWordsForPractice(mode==='review');
+        setCounts({right:0,wrong:0,skip:0})
+        setRetryAnswer(null)
+        setError('')
         if (wordsToLearn.length === 0) {
             alert('Không có từ nào để học. Hãy chọn từ hoặc đợi từ đến kỳ ôn tập.');
             return;
@@ -278,6 +233,9 @@ const VocabularyPracticePage = () => {
     };
 
     const backToList = () => {
+        if(saving)return
+        setError('')
+        setRetryAnswer(null)
         setViewMode('list');
         setCurrentIndex(0);
         setStep('INPUT');
@@ -297,7 +255,7 @@ const VocabularyPracticePage = () => {
 
     const selectedCount = words.filter(w => w.selected).length;
     const dueCount = words.filter(w =>
-        !w.progress || isDueForReview(w.progress.next_review)
+        w.progress && (settings.includeMastered || w.progress.srs_level < 5) && isDueForReview(w.progress.next_review)
     ).length;
 
     if (loading) {
@@ -340,7 +298,7 @@ const VocabularyPracticePage = () => {
                     {['N5', 'N4', 'N3'].map((l) => (
                         <button
                             key={l}
-                            onClick={() => { setLevel(l); setCurrentPage(1); }}
+                            onClick={() => { if(viewMode==="list" && l!==level){setLoading(true);setError("");setLevel(l); setCurrentPage(1);setSelectAll(false)} }}
                             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${level === l ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                                 }`}
                         >
@@ -350,6 +308,12 @@ const VocabularyPracticePage = () => {
                 </div>
             </div>
 
+            {error && <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="alert">{error}
+                <button className="ml-3 font-bold" disabled={saving} onClick={()=>{
+                    if(retryAnswer!==null)void handleNextStep(retryAnswer)
+                    else{setLoading(true);setError('');setReload(n=>n+1)}
+                }}>Thử lại</button>
+            </div>}
             {/* LIST VIEW */}
             {viewMode === 'list' && (
                 <>
@@ -358,7 +322,7 @@ const VocabularyPracticePage = () => {
                         <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
                             <span>📊 {words.length} từ</span>
                             <span>•</span>
-                            <span>⏰ {dueCount} cần ôn</span>
+                            <span>⏰ {dueCount} cần ôn · {words.filter(w=>!w.progress).length} mới</span>
                             {selectedCount > 0 && (
                                 <>
                                     <span>•</span>
@@ -376,7 +340,7 @@ const VocabularyPracticePage = () => {
                             className="flex-1 py-3 px-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl font-bold hover:from-blue-600 hover:to-indigo-700 transition-all shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
                         >
                             <BookOpen size={20} />
-                            Học ({selectedCount > 0 ? selectedCount : Math.min(dueCount, settings.wordsPerSession)} từ)
+                            Học ({selectedCount > 0 ? selectedCount : Math.min(dueCount+words.filter(w=>!w.progress).length, settings.wordsPerSession)} từ)
                         </button>
                         <button
                             onClick={() => startPractice('review')}
@@ -507,9 +471,9 @@ const VocabularyPracticePage = () => {
                     {isCompleted ? (
                         <div className="flex-1 flex flex-col items-center justify-center text-center">
                             <CheckCircle2 size={80} className="text-green-500 mb-6" />
-                            <h2 className="text-3xl font-bold text-gray-900 mb-2">Xuất sắc!</h2>
+                            <h2 className="text-3xl font-bold text-gray-900 mb-2">Kết quả lượt học</h2>
                             <p className="text-lg text-gray-600 mb-8">
-                                Hoàn thành {practiceWords.length} từ vựng.
+                                Đúng {counts.right} · Cần ôn {counts.wrong} · Bỏ qua {counts.skip}
                             </p>
                             <div className="flex gap-4">
                                 <button onClick={backToList} className="flex items-center gap-2 px-6 py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200">
@@ -566,7 +530,7 @@ const VocabularyPracticePage = () => {
                                             <button onClick={() => speakJapanese(currentWord.kanji || currentWord.hiragana)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-lg hover:bg-gray-200">
                                                 <Volume2 size={18} /> Nghe
                                             </button>
-                                            <button onClick={handleNextStep} className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700">
+                                            <button disabled={saving} onClick={()=>handleNextStep()} className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700">
                                                 Tiếp <ChevronRight size={18} />
                                             </button>
                                         </div>
@@ -581,10 +545,10 @@ const VocabularyPracticePage = () => {
                                             text={getPracticeText()}
                                             mode="TRACE"
                                             showOutline={true}
-                                            onComplete={() => setTimeout(handleNextStep, 500)}
+                                            onComplete={() => handleNextStep()}
                                         />
                                         <button
-                                            onClick={handleNextStep}
+                                            disabled={saving} onClick={()=>handleNextStep()}
                                             className="mt-4 px-4 py-2 text-gray-400 hover:text-gray-600 text-sm font-medium hover:bg-gray-50 rounded-lg transition-colors"
                                         >
                                             Bỏ qua
@@ -601,13 +565,13 @@ const VocabularyPracticePage = () => {
                                             text={getPracticeText()}
                                             mode="QUIZ"
                                             showOutline={false}
-                                            onComplete={() => {
+                                            onComplete={(correct) => {
                                                 speakJapanese(getPracticeText());
-                                                setTimeout(handleNextStep, 1000);
+                                                void handleNextStep(correct);
                                             }}
                                         />
                                         <button
-                                            onClick={handleNextStep}
+                                            disabled={saving} onClick={()=>handleNextStep()}
                                             className="mt-4 px-4 py-2 text-gray-400 hover:text-gray-600 text-sm font-medium hover:bg-gray-50 rounded-lg transition-colors"
                                         >
                                             Bỏ qua

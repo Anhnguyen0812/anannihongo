@@ -1,6 +1,7 @@
-export const speakJapanese = (text: string) => {
+export const speakJapanese = (text: string, onUnavailable?: () => void) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
         console.warn('Speech synthesis not supported');
+        onUnavailable?.();
         return;
     }
 
@@ -8,6 +9,9 @@ export const speakJapanese = (text: string) => {
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onerror = (event) => {
+        if (event.error !== 'canceled' && event.error !== 'interrupted') onUnavailable?.();
+    };
     utterance.lang = 'ja-JP';
     utterance.rate = 0.7; // Slower for learning
     utterance.pitch = 0.9; // Slightly lower pitch for male-like voice

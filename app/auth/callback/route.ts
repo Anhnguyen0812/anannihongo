@@ -1,3 +1,4 @@
+import { destination } from '@/lib/destination'
 import { createClient } from '@/utils/supabase/server'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     const requestUrl = new URL(request.url)
     const code = requestUrl.searchParams.get('code')
     const origin = requestUrl.origin
-    const redirectTo = requestUrl.searchParams.get('redirectTo') || '/learn'
+    const redirectTo = destination(requestUrl.searchParams.get('redirectTo'))
 
     if (code) {
         const supabase = await createClient()
@@ -44,7 +45,6 @@ export async function GET(request: NextRequest) {
             if (!existingProfile) {
                 const { error: profileError } = await supabase
                     .from('profiles')
-                    // @ts-ignore
                     .insert({
                         id: data.user.id,
                         email: data.user.email,
@@ -61,7 +61,6 @@ export async function GET(request: NextRequest) {
                 // Update profile with latest info from Google
                 await supabase
                     .from('profiles')
-                    // @ts-ignore
                     .update({
                         email: data.user.email,
                         full_name: data.user.user_metadata.full_name || data.user.user_metadata.name,

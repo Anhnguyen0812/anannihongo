@@ -16,8 +16,8 @@ export default async function AdminUsersPage() {
     }
 
     const allUsers = users || []
-    const adminCount = allUsers.filter(u => (u as any).role === 'admin').length
-    const userCount = allUsers.filter(u => (u as any).role === 'user').length
+    const adminCount = allUsers.filter(u => u.role === 'admin').length
+    const userCount = allUsers.filter(u => u.role === 'user').length
 
     const stats = [
         {

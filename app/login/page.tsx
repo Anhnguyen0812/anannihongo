@@ -5,7 +5,7 @@ import { Chrome, Sparkles, ArrowLeft, Mail, Lock, User, Loader2 } from "lucide-r
 import { loginWithGoogle, loginWithEmail, signUpWithEmail } from "./actions"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 
 export default function LoginPage() {
     const searchParams = useSearchParams()
@@ -123,6 +123,7 @@ export default function LoginPage() {
 
                     {/* Email/Password Form */}
                     <form action={isSignUp ? signUpWithEmail : loginWithEmail} onSubmit={handleEmailSubmit} className="space-y-4 mb-6">
+                        <input type="hidden" name="redirectTo" value={redirectTo ?? '/learn'} />
                         {isSignUp && (
                             <div>
                                 <label htmlFor="fullName" className="block text-sm font-medium text-zinc-700 mb-2">
@@ -245,6 +246,7 @@ export default function LoginPage() {
 
                     {/* Google Login Button */}
                     <form action={loginWithGoogle} onSubmit={handleGoogleSubmit}>
+                        <input type="hidden" name="redirectTo" value={redirectTo ?? '/learn'} />
                         <motion.button
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}

@@ -2,9 +2,10 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MessageCircle, X, Send, Bot, User, Sparkles, Minimize2, Maximize2, Trash2 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { MessageCircle, X, Send, Bot, User, Minimize2, Maximize2, Trash2 } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { readChat } from '@/lib/chatStream'
+const ReactMarkdown = dynamic(() => import('./ChatMarkdown'))
 
 interface Message {
     id: string
@@ -22,6 +23,7 @@ interface StoredMessage {
 
 interface ChatbotProps {
     screenContext?: string
+    inLesson?: boolean
 }
 
 const STORAGE_KEY = 'anan-chat-history'
@@ -32,11 +34,16 @@ const WELCOME_MESSAGE: Message = {
     timestamp: new Date(),
 }
 
-export default function Chatbot({ screenContext }: ChatbotProps) {
+export default function Chatbot({ screenContext, inLesson }: ChatbotProps) {
     const [isOpen, setIsOpen] = useState(false)
     const [isMinimized, setIsMinimized] = useState(false)
-    const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE])
-    const [isInitialized, setIsInitialized] = useState(false)
+    const [messages, setMessages] = useState<Message[]>(()=>{
+        try {
+            const stored:StoredMessage[]=JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+            if (stored.length) return stored.map(m=>({...m,timestamp:new Date(m.timestamp)}))
+        } catch {}
+        return [WELCOME_MESSAGE]
+    })
     const [input, setInput] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const [streamingContent, setStreamingContent] = useState('')
@@ -44,29 +51,19 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const inputRef = useRef<HTMLTextAreaElement>(null)
 
-    // Load chat history from localStorage on mount
     useEffect(() => {
-        try {
-            const stored = localStorage.getItem(STORAGE_KEY)
-            if (stored) {
-                const parsed: StoredMessage[] = JSON.parse(stored)
-                const restored: Message[] = parsed.map(m => ({
-                    ...m,
-                    timestamp: new Date(m.timestamp)
-                }))
-                if (restored.length > 0) {
-                    setMessages(restored)
-                }
-            }
-        } catch (error) {
-            console.error('Error loading chat history:', error)
+        function explain(event: Event) {
+            const quote = (event as CustomEvent<string>).detail
+            setInput('Giải thích từ vựng, cách đọc và ngữ pháp đoạn sau bằng tiếng Việt. ' + quote.slice(0,410))
+            setIsOpen(true)
+            setIsMinimized(false)
         }
-        setIsInitialized(true)
-    }, [])
+        window.addEventListener('anan-explain',explain)
+        return () => window.removeEventListener('anan-explain',explain)
+    },[])
 
     // Save chat history to localStorage whenever messages change
     useEffect(() => {
-        if (!isInitialized) return // Don't save during initial load
         try {
             const toStore: StoredMessage[] = messages.map(m => ({
                 ...m,
@@ -76,7 +73,7 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
         } catch (error) {
             console.error('Error saving chat history:', error)
         }
-    }, [messages, isInitialized])
+    }, [messages])
 
     const scrollToBottom = useCallback(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -112,7 +109,7 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    messages: [...messages, userMessage].map(m => ({
+                    messages: [...messages, userMessage].slice(-5).map(m => ({
                         role: m.role,
                         content: m.content,
                     })),
@@ -158,35 +155,8 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
             }
 
             const reader = response.body?.getReader()
-            const decoder = new TextDecoder()
-            let fullContent = ''
-
-            if (reader) {
-                while (true) {
-                    const { done, value } = await reader.read()
-                    if (done) break
-
-                    const chunk = decoder.decode(value)
-                    const lines = chunk.split('\n')
-
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            const data = line.slice(6)
-                            if (data === '[DONE]') continue
-
-                            try {
-                                const parsed = JSON.parse(data)
-                                if (parsed.text) {
-                                    fullContent += parsed.text
-                                    setStreamingContent(fullContent)
-                                }
-                            } catch {
-                                // Skip invalid JSON
-                            }
-                        }
-                    }
-                }
-            }
+            if (!reader) throw Error('Missing response body')
+            const fullContent = await readChat(reader, setStreamingContent)
 
             // Add the complete assistant message
             const assistantMessage: Message = {
@@ -242,7 +212,8 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setIsOpen(true)}
-                        className="fixed bottom-6 right-6 z-50 h-14 w-14 rounded-2xl bg-white text-zinc-600 shadow-lg border border-zinc-200 hover:shadow-xl transition-all flex items-center justify-center"
+                        aria-label="Mở trợ lý AnAn"
+                        className={`fixed ${inLesson ? 'bottom-24 right-4 lg:bottom-6 lg:right-6' : 'bottom-6 right-6'} z-50 h-14 w-14 rounded-2xl bg-white text-zinc-600 shadow-lg border border-zinc-200 hover:shadow-xl transition-all flex items-center justify-center`}
                     >
                         <MessageCircle className="h-6 w-6" />
                     </motion.button>
@@ -331,7 +302,7 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
                                                     }`}>
                                                     {message.role === 'assistant' ? (
                                                         <ReactMarkdown
-                                                            remarkPlugins={[remarkGfm]}
+
                                                             components={{
                                                                 table: ({ children }) => (
                                                                     <div className="overflow-x-auto my-2">
@@ -419,7 +390,7 @@ export default function Chatbot({ screenContext }: ChatbotProps) {
                                             </div>
                                             <div className="max-w-[80%] rounded-2xl px-4 py-2.5 bg-zinc-50 border border-zinc-100">
                                                 <div className="text-sm leading-relaxed text-zinc-600">
-                                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                                    <ReactMarkdown >
                                                         {streamingContent}
                                                     </ReactMarkdown>
                                                     <span className="inline-block w-1.5 h-4 bg-zinc-300 animate-pulse ml-0.5 rounded-sm" />

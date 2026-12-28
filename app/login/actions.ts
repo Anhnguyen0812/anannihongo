@@ -1,5 +1,6 @@
 'use server'
 
+import { destination } from '@/lib/destination'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -33,7 +34,7 @@ export async function signUpWithEmail(formData: FormData) {
 
     if (error) {
         console.error('Sign up error:', error)
-        redirect(`/login?error=${error.message}`)
+        redirect(`/login?error=${encodeURIComponent(error.message)}&redirectTo=${encodeURIComponent(destination(formData.get('redirectTo')))}`)
     }
 
     // Check if email confirmation is required
@@ -42,7 +43,7 @@ export async function signUpWithEmail(formData: FormData) {
     }
 
     // If auto-confirmed, redirect to learn
-    redirect('/learn')
+    redirect(destination(formData.get('redirectTo')))
 }
 
 /**
@@ -69,7 +70,7 @@ export async function loginWithEmail(formData: FormData) {
 
     if (error) {
         console.error('Login error:', error)
-        redirect(`/login?error=${error.message}`)
+        redirect(`/login?error=${encodeURIComponent(error.message)}&redirectTo=${encodeURIComponent(destination(formData.get('redirectTo')))}`)
     }
 
     // If "Remember me" is NOT checked, set session to expire when browser closes
@@ -93,7 +94,7 @@ export async function loginWithEmail(formData: FormData) {
         cookieStore.delete('session-only')
     }
 
-    redirect('/learn')
+    redirect(destination(formData.get('redirectTo')))
 }
 
 /**
@@ -102,7 +103,7 @@ export async function loginWithEmail(formData: FormData) {
  * This action initiates the Google OAuth flow.
  * User will be redirected to Google login, then back to /auth/callback
  */
-export async function loginWithGoogle() {
+export async function loginWithGoogle(formData: FormData) {
     const supabase = await createClient()
     
     // Use NEXT_PUBLIC_SITE_URL for production, fallback to origin header or localhost
@@ -115,7 +116,7 @@ export async function loginWithGoogle() {
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-            redirectTo: `${origin}/auth/callback`,
+            redirectTo: `${origin}/auth/callback?redirectTo=${encodeURIComponent(destination(formData.get("redirectTo")))}`,
             queryParams: {
                 access_type: 'offline',
                 prompt: 'consent',

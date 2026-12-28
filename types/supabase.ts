@@ -24,7 +24,20 @@ export type Json =
 export interface Database {
     public: {
         Tables: {
+            user_vocabulary_progress: {
+                Relationships: []
+                Row: import('@/lib/srsUtils').VocabularyProgress & Record<string, unknown>
+                Insert: import('@/lib/srsUtils').VocabularyProgress & Record<string, unknown>
+                Update: Partial<import('@/lib/srsUtils').VocabularyProgress> & Record<string, unknown>
+            }
+            vocabulary: {
+                Relationships: []
+                Row: { id: number; kanji: string; hiragana: string; han_viet: string; meaning: string; part_of_speech: string; level: string }
+                Insert: never
+                Update: never
+            }
             profiles: {
+                Relationships: []
                 Row: {
                     id: string // uuid
                     email: string | null
@@ -51,6 +64,7 @@ export interface Database {
                 }
             }
             courses: {
+                Relationships: []
                 Row: {
                     id: number // bigint
                     title: string
@@ -58,7 +72,6 @@ export interface Database {
                     thumbnail_url: string | null
                     slug: string | null
                     price: number // bigint (0 = free)
-                    is_published: boolean
                     created_at: string // timestamp
                 }
                 Insert: {
@@ -68,7 +81,6 @@ export interface Database {
                     thumbnail_url?: string | null
                     slug?: string | null
                     price?: number
-                    is_published?: boolean
                     created_at?: string
                 }
                 Update: {
@@ -78,15 +90,16 @@ export interface Database {
                     thumbnail_url?: string | null
                     slug?: string | null
                     price?: number
-                    is_published?: boolean
                     created_at?: string
                 }
             }
             lessons: {
+                Relationships: []
                 Row: {
                     id: number // bigint
                     course_id: number // foreign key to courses
                     title: string
+                    section?: string
                     drive_file_id: string // Google Drive file ID
                     type: 'video' | 'pdf'
                     lesson_order: number
@@ -97,6 +110,7 @@ export interface Database {
                     id?: number
                     course_id: number
                     title: string
+                    section?: string
                     drive_file_id: string
                     type?: 'video' | 'pdf'
                     lesson_order: number
@@ -115,6 +129,7 @@ export interface Database {
                 }
             }
             progress: {
+                Relationships: []
                 Row: {
                     id: number // bigint
                     user_id: string // uuid, foreign key to auth.users
@@ -138,6 +153,7 @@ export interface Database {
                 }
             }
             notifications: {
+                Relationships: []
                 Row: {
                     id: number // bigint
                     title: string
@@ -167,6 +183,7 @@ export interface Database {
                 }
             }
             user_notifications: {
+                Relationships: []
                 Row: {
                     id: number // bigint
                     user_id: string // uuid

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Volume2, VolumeX, Bell, Smartphone, Check, X, Loader2 } from 'lucide-react'
 import {
     setNotificationVolume,
@@ -15,10 +16,9 @@ const getStoredVolume = () => {
     return parseFloat(localStorage.getItem('notification_volume') || '0.5')
 }
 
-export default function NotificationSettings() {
-    const [soundEnabled, setSoundEnabled] = useState(true)
-    const [volume, setVolume] = useState(0.5)
-    const [mounted, setMounted] = useState(false)
+function NotificationSettings() {
+    const [soundEnabled, setSoundEnabled] = useState(getNotificationSoundEnabled)
+    const [volume, setVolume] = useState(getStoredVolume)
     const [isLoading, setIsLoading] = useState(false)
     
     // Push notifications hook
@@ -29,13 +29,6 @@ export default function NotificationSettings() {
         subscribe, 
         unsubscribe 
     } = usePushNotifications()
-
-    // Load settings từ localStorage khi component mount
-    useEffect(() => {
-        setMounted(true)
-        setSoundEnabled(getNotificationSoundEnabled())
-        setVolume(getStoredVolume())
-    }, [])
 
     // Handle toggle sound
     const handleToggleSound = () => {
@@ -71,18 +64,6 @@ export default function NotificationSettings() {
             console.error('Error toggling push:', error)
         }
         setIsLoading(false)
-    }
-
-    // Không render gì cho đến khi đã mount để tránh hydration mismatch
-    if (!mounted) {
-        return (
-            <div className="bg-white p-5 rounded-xl border border-zinc-200">
-                <div className="animate-pulse">
-                    <div className="h-6 w-48 bg-zinc-200 rounded mb-4"></div>
-                    <div className="h-10 w-full bg-zinc-100 rounded"></div>
-                </div>
-            </div>
-        )
     }
 
     return (
@@ -228,3 +209,5 @@ export default function NotificationSettings() {
         </div>
     )
 }
+
+export default dynamic(async () => NotificationSettings, { ssr:false })

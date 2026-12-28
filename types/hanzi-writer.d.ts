@@ -13,7 +13,7 @@ declare module 'hanzi-writer' {
         showCharacter?: boolean;
         showHintAfterMisses?: number;
         highlightOnComplete?: boolean;
-        charDataLoader?: (char: string, onComplete: (data: any) => void) => void;
+        charDataLoader?: (char: string, onComplete: (data: unknown) => void) => void;
         // Add other options as needed
     }
 
@@ -24,9 +24,9 @@ declare module 'hanzi-writer' {
         markStrokeCorrectAfterMisses?: number | false;
         quizStartStrokeNum?: number;
         highlightOnComplete?: boolean;
-        onMistake?: (strokeData: any) => void;
-        onCorrectStroke?: (strokeData: any) => void;
-        onComplete?: (summary: any) => void;
+        onMistake?: (strokeData: unknown) => void;
+        onCorrectStroke?: (strokeData: unknown) => void;
+        onComplete?: (summary: unknown) => void;
     }
 
     export default class HanziWriter {

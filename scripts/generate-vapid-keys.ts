@@ -1,7 +1,7 @@
 // Script để tạo VAPID keys cho Push Notifications
 // Chạy: npx ts-node scripts/generate-vapid-keys.ts
 
-const webpush = require('web-push');
+import webpush from 'web-push';
 
 const vapidKeys = webpush.generateVAPIDKeys();
 

@@ -1,37 +1,22 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { BookOpen, ArrowRight, Users, Star, Target, Zap, Award } from "lucide-react"
+import { BookOpen, ArrowRight, Target, Zap, Award } from "lucide-react"
 import Link from "next/link"
 
 import { useAuth } from "@/hooks/useAuth"
 
-interface HomeContentProps {
-    user?: any
-}
-
-export default function HomeContent({ user: propUser }: HomeContentProps) {
+export default function HomeContent({ courses }: {
+    courses: { id: number; title: string; description: string | null }[]
+}) {
     const { data: authData } = useAuth()
-    const user = propUser !== undefined ? propUser : authData?.user
-    const courses = [
-        { id: 6, title: "N5 - Nhập môn", subtitle: "Beginner", lessons: 48, duration: "3 tháng", students: 2340 },
-        { id: 7, title: "N4 - Sơ cấp", subtitle: "Elementary", lessons: 56, duration: "4 tháng", students: 1890 },
-        { id: 8, title: "N3 - Trung cấp", subtitle: "Intermediate", lessons: 64, duration: "5 tháng", students: 1250 },
-        { id: 9, title: "N2 - Cao cấp", subtitle: "Advanced", lessons: 72, duration: "6 tháng", students: 890 },
-    ]
+    const user = authData?.user
 
     const features = [
         { icon: BookOpen, title: "Khóa học bài bản", desc: "Lộ trình từ N5 đến N2, được thiết kế khoa học" },
         { icon: Target, title: "Ngữ pháp chi tiết", desc: "Giải thích rõ ràng kèm ví dụ thực tế" },
         { icon: Zap, title: "Luyện tập Quiz", desc: "Bài tập tương tác giúp ghi nhớ lâu" },
-        { icon: Award, title: "Chứng nhận JLPT", desc: "Chuẩn bị thi JLPT với đề thi thử" },
-    ]
-
-    const stats = [
-        { value: "6,000+", label: "Học viên" },
-        { value: "1,000+", label: "Bài học" },
-        { value: "4.9/5", label: "Đánh giá" },
-        { value: "95%", label: "Đỗ JLPT" },
+        { icon: Award, title: "Luyện thi JLPT", desc: "Chuẩn bị thi JLPT với đề thi thử" },
     ]
 
     return (
@@ -60,7 +45,7 @@ export default function HomeContent({ user: propUser }: HomeContentProps) {
                             transition={{ delay: 0.2 }}
                             className="mx-auto mb-8 max-w-xl text-lg text-zinc-600 leading-relaxed"
                         >
-                            Trải nghiệm phương pháp học hiện đại với hàng ngàn bài học tương tác.
+                            Học theo từng bài, ghi chú và ôn lại câu sai.
                             Bắt đầu hành trình chinh phục JLPT ngay hôm nay!
                         </motion.p>
 
@@ -85,20 +70,6 @@ export default function HomeContent({ user: propUser }: HomeContentProps) {
                             )}
                         </motion.div>
 
-                        {/* Stats inline */}
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ delay: 0.4 }}
-                            className="mt-12 flex items-center justify-center gap-8 flex-wrap"
-                        >
-                            {stats.map((stat, idx) => (
-                                <div key={idx} className="text-center">
-                                    <div className="text-2xl font-bold text-zinc-900">{stat.value}</div>
-                                    <div className="text-sm text-zinc-500">{stat.label}</div>
-                                </div>
-                            ))}
-                        </motion.div>
                     </motion.div>
                 </div>
             </section>
@@ -141,6 +112,7 @@ export default function HomeContent({ user: propUser }: HomeContentProps) {
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                        {!courses.length && <Link href="/learn" className="text-indigo-700">Xem khóa học sau khi đăng nhập →</Link>}
                         {courses.map((course, idx) => (
                             <motion.div
                                 key={course.id}
@@ -153,27 +125,14 @@ export default function HomeContent({ user: propUser }: HomeContentProps) {
                                     <div className="group rounded-xl border border-zinc-200 bg-white p-6 hover:border-indigo-300 hover:shadow-md transition-all cursor-pointer">
                                         <div className="flex items-center justify-between mb-3">
                                             <span className="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-1 rounded">
-                                                {course.subtitle}
+                                                JLPT
                                             </span>
                                             <ArrowRight className="h-4 w-4 text-zinc-300 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
                                         </div>
                                         <h3 className="font-semibold text-zinc-900 text-lg group-hover:text-indigo-600 transition-colors">
                                             {course.title}
                                         </h3>
-                                        <div className="mt-4 space-y-2 text-sm text-zinc-500">
-                                            <div className="flex items-center justify-between">
-                                                <span>Bài học</span>
-                                                <span className="font-medium text-zinc-700">{course.lessons}</span>
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                                <span>Thời gian</span>
-                                                <span className="font-medium text-zinc-700">{course.duration}</span>
-                                            </div>
-                                        </div>
-                                        <div className="mt-4 pt-4 border-t border-zinc-100 flex items-center gap-1.5 text-xs text-zinc-400">
-                                            <Users className="h-3.5 w-3.5" />
-                                            <span>{course.students.toLocaleString('vi-VN')} học viên</span>
-                                        </div>
+                                        <p className="mt-3 line-clamp-3 text-sm text-slate-500">{course.description || 'Mở lộ trình và xem tài liệu học'}</p>
                                     </div>
                                 </Link>
                             </motion.div>
@@ -195,10 +154,10 @@ export default function HomeContent({ user: propUser }: HomeContentProps) {
                             Sẵn sàng bắt đầu hành trình?
                         </h2>
                         <p className="text-zinc-600 mb-8">
-                            Tham gia cùng hàng ngàn học viên đang chinh phục tiếng Nhật mỗi ngày.
+                            Bắt đầu với một bài học ngắn mỗi ngày.
                             Đăng ký miễn phí, không cần thẻ tín dụng.
                         </p>
-                        <Link href={user ? "/learn" : "/register"}>
+                        <Link href={user ? "/learn" : "/login?signup=true"}>
                             <button className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-8 py-3.5 font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm">
                                 {user ? "Vào học ngay" : "Đăng ký miễn phí"}
                                 <ArrowRight className="h-4 w-4" />

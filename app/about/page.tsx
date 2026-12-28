@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, Home, BookOpen, Target, Zap, Award, Users, Star } from 'lucide-react'
+import { ArrowRight, Home, BookOpen, Target, Zap, Award } from 'lucide-react'
 import ChatbotWrapper from '@/components/ChatbotWrapper'
 
 export default function AboutPage() {
@@ -11,9 +11,9 @@ export default function AboutPage() {
     ]
 
     const stats = [
-        { value: '6,000+', label: 'Học viên' },
-        { value: '1,000+', label: 'Bài học' },
-        { value: '4.9/5', label: 'Đánh giá' },
+        { value: 'N5–N4', label: 'Luyện đề ngắn' },
+        { value: '6', label: 'Dạng bài tập' },
+        { value: 'かな', label: 'Luyện viết' },
     ]
 
     const missions = [
@@ -145,7 +145,7 @@ export default function AboutPage() {
                     <p className="text-zinc-600 mb-8 max-w-md mx-auto">
                         Tham gia ngay để truy cập kho tài liệu và bắt đầu chinh phục tiếng Nhật!
                     </p>
-                    <Link href="/register">
+                    <Link href="/login?signup=true">
                         <button className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-8 py-3.5 font-semibold text-white hover:bg-indigo-700 transition-colors shadow-sm">
                             Đăng ký miễn phí
                             <ArrowRight className="h-4 w-4" />
@@ -167,8 +167,7 @@ export default function AboutPage() {
                         </div>
                         <div className="flex items-center gap-6 text-sm text-zinc-500">
                             <Link href="/" className="hover:text-zinc-900 transition-colors">Trang chủ</Link>
-                            <Link href="/courses" className="hover:text-zinc-900 transition-colors">Khóa học</Link>
-                            <Link href="/contact" className="hover:text-zinc-900 transition-colors">Liên hệ</Link>
+                            <Link href="/learn" className="hover:text-zinc-900 transition-colors">Khóa học</Link>
                         </div>
                         <p className="text-sm text-zinc-400">© 2024 AnAn Nihongo</p>
                     </div>

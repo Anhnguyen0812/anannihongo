@@ -119,7 +119,7 @@ export function useRealtimeNotifications(userId: string | undefined) {
                 notificationAudio.volume = settings.volume
                 notificationAudio.play().catch(() => {})
             }
-        } catch (error) {
+        } catch {
             // Silent fail
         }
     }, [])

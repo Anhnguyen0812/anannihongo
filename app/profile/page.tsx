@@ -27,12 +27,13 @@ export default async function ProfilePage() {
         .select('*, lessons(*, courses(id, title))')
         .eq('user_id', user.id)
         .eq('is_completed', true)
+        .overrideTypes<{ lessons: { courses: { id: number; title: string } } }[], { merge: false }>()
 
     // Calculate stats
     const totalCompleted = progress?.length || 0
-    const coursesProgress = new Map()
+    const coursesProgress = new Map<number, { title: string; completed: number; total: number }>()
 
-    progress?.forEach((p: any) => {
+    progress?.forEach((p) => {
         const courseId = p.lessons?.courses?.id
         const courseTitle = p.lessons?.courses?.title
 
@@ -44,18 +45,19 @@ export default async function ProfilePage() {
                     total: 0 // We need to fetch total lessons count separately or estimate
                 })
             }
-            coursesProgress.get(courseId).completed++
+            coursesProgress.get(courseId)!.completed++
         }
     })
 
     // Get total lessons count per course to calculate percentage
     const { data: courses } = await supabase
         .from('courses')
-        .select('id, title, lessons(count)')
+         .select('id, title, lessons(count)')
+        .overrideTypes<{ id: number; lessons: { count: number }[] }[], { merge: false }>()
 
-    courses?.forEach((c: any) => {
+    courses?.forEach((c) => {
         if (coursesProgress.has(c.id)) {
-            coursesProgress.get(c.id).total = c.lessons[0].count
+            coursesProgress.get(c.id)!.total = c.lessons[0].count
         }
     })
 
@@ -71,10 +73,10 @@ export default async function ProfilePage() {
                         {/* Avatar */}
                         <div className="relative">
                             <div className="h-24 w-24 md:h-28 md:w-28 rounded-full border-4 border-white shadow-lg overflow-hidden bg-zinc-100">
-                                {(profile as any)?.avatar_url ? (
+                                {profile?.avatar_url ? (
                                     <img
-                                        src={(profile as any).avatar_url}
-                                        alt={(profile as any).full_name || 'User'}
+                                        src={profile.avatar_url}
+                                        alt={profile.full_name || 'User'}
                                         className="w-full h-full object-cover"
                                     />
                                 ) : (
@@ -88,7 +90,7 @@ export default async function ProfilePage() {
 
                         {/* User Info */}
                         <div className="flex-1 text-center md:text-left">
-                            <h1 className="text-2xl md:text-3xl font-bold text-zinc-900 mb-2">{(profile as any)?.full_name || 'Học viên mới'}</h1>
+                            <h1 className="text-2xl md:text-3xl font-bold text-zinc-900 mb-2">{profile?.full_name || 'Học viên mới'}</h1>
                             <div className="flex flex-col md:flex-row items-center gap-3 text-zinc-500 text-sm">
                                 <div className="flex items-center gap-1.5">
                                     <Mail className="h-4 w-4" />
@@ -102,7 +104,7 @@ export default async function ProfilePage() {
                             </div>
                             <div className="mt-3">
                                 <span className="inline-block px-3 py-1 text-xs font-medium rounded-full bg-primary/10 text-primary">
-                                    {(profile as any)?.role === 'admin' ? '👑 Admin' : '📚 Học viên'}
+                                    {profile?.role === 'admin' ? '👑 Admin' : '📚 Học viên'}
                                 </span>
                             </div>
                         </div>
@@ -139,7 +141,7 @@ export default async function ProfilePage() {
                             <Clock className="h-6 w-6" />
                         </div>
                         <div>
-                            <p className="text-sm text-zinc-500 mb-0.5">Giờ học tích lũy</p>
+                            <p className="text-sm text-zinc-500 mb-0.5">Giờ học ước tính · 30 phút/bài</p>
                             <p className="text-2xl font-bold text-zinc-900">{(totalCompleted * 0.5).toFixed(1)}h</p>
                         </div>
                     </div>
@@ -155,7 +157,7 @@ export default async function ProfilePage() {
                     </div>
                     {coursesProgress.size > 0 ? (
                         <div className="space-y-3">
-                        {Array.from(coursesProgress.entries()).map(([id, data]: [any, any]) => {
+                        {Array.from(coursesProgress.entries()).map(([id, data]) => {
                             const percent = Math.round((data.completed / data.total) * 100) || 0
                             return (
                                 <Link

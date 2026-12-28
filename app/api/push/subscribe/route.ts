@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
                 p256dh: subscription.keys.p256dh,
                 auth: subscription.keys.auth,
                 updated_at: new Date().toISOString()
-            } as any, {
+            }, {
                 onConflict: 'user_id,endpoint'
             })
         

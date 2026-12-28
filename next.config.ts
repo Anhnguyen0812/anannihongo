@@ -2,6 +2,16 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  outputFileTracingIncludes: {
+    '/api/pdf-assets/**': [
+      './node_modules/pdfjs-dist/build/pdf.min.mjs',
+      './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+      './node_modules/pdfjs-dist/web/pdf_viewer.mjs',
+      './node_modules/pdfjs-dist/cmaps/**/*',
+      './node_modules/pdfjs-dist/standard_fonts/**/*',
+      './node_modules/pdfjs-dist/wasm/**/*',
+    ],
+  },
 
   // Image optimization with caching
   images: {
@@ -21,26 +31,6 @@ const nextConfig: NextConfig = {
           {
             key: 'Cache-Control',
             value: 'public, max-age=604800, immutable', // 7 days
-          },
-        ],
-      },
-      {
-        // JS/CSS bundles (Next.js adds hash to filename)
-        source: '/_next/static/(.*)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable', // 1 year
-          },
-        ],
-      },
-      {
-        // Optimized images from Next.js
-        source: '/_next/image(.*)',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=604800, stale-while-revalidate=86400', // 7 days + 1 day stale
           },
         ],
       },

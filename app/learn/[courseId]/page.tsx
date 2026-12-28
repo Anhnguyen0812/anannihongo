@@ -1,69 +1,13 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
-import { Lesson, OrganizedLessons, FolderNode } from '@/types'
+import type { PlayerLesson } from '@/types'
+import { flattenLessons, organizeLessons } from '@/lib/lessonTree'
+import { readPages } from '@/lib/readPages'
 
 interface PageProps {
     params: Promise<{
         courseId: string
     }>
-}
-
-// Helper function to organize lessons by section hierarchy (same as in [lessonId]/page.tsx)
-function organizeLessons(lessons: Lesson[]): OrganizedLessons {
-    const root: OrganizedLessons = {}
-
-    lessons.forEach(lesson => {
-        const sectionPath = lesson.section || 'Khác'
-        const parts = sectionPath.split('>').map((s: string) => s.trim())
-
-        let currentLevel = root
-
-        parts.forEach((part: string, index: number) => {
-            if (!currentLevel[part]) {
-                currentLevel[part] = {
-                    _type: 'folder',
-                    _title: part,
-                    _children: {},
-                    _lessons: []
-                }
-            }
-
-            if (index === parts.length - 1) {
-                currentLevel[part]._lessons.push(lesson)
-            } else {
-                currentLevel = currentLevel[part]._children
-            }
-        })
-    })
-
-    return root
-}
-
-// Get first lesson based on tree structure (same logic as LessonPlayer)
-function getFirstLessonFromTree(organized: OrganizedLessons): Lesson | null {
-    const sortedFolders = Object.entries(organized).sort(([a], [b]) =>
-        a.localeCompare(b, 'vi', { numeric: true })
-    )
-
-    for (const [_, content] of sortedFolders) {
-        // 1. First, check lessons in current folder
-        if (content._lessons && content._lessons.length > 0) {
-            const sorted = [...content._lessons].sort((a, b) =>
-                a.title.localeCompare(b.title, 'vi', { numeric: true })
-            )
-            return sorted[0]
-        }
-
-        // 2. Then, recursively check sub-folders
-        if (content._children && Object.keys(content._children).length > 0) {
-            const firstFromChildren = getFirstLessonFromTree(content._children)
-            if (firstFromChildren) {
-                return firstFromChildren
-            }
-        }
-    }
-
-    return null
 }
 
 export default async function CoursePage({ params }: PageProps) {
@@ -81,28 +25,25 @@ export default async function CoursePage({ params }: PageProps) {
         .from('progress')
         .select('lesson_id, lessons!inner(id, course_id)')
         .eq('user_id', user.id)
-        .eq('lessons.course_id', courseId)
+        .eq('lessons.course_id', Number(courseId))
         .order('last_watched_at', { ascending: false })
         .limit(1)
+        .overrideTypes<{ lesson_id: number }[], { merge: false }>()
 
     if (progressList && progressList.length > 0) {
-        redirect(`/learn/${courseId}/${(progressList[0] as any).lesson_id}`)
+        redirect(`/learn/${courseId}/${progressList[0].lesson_id}`)
     }
 
     // 2. If no progress, find the first lesson based on tree structure
-    const { data: allLessons } = await supabase
+    const allLessons = await readPages((from, to) => supabase
         .from('lessons')
-        .select('*')
-        .eq('course_id', courseId)
+        .select('id, title, section')
+        .eq('course_id', Number(courseId))
+        .order('lesson_order').order('id').range(from, to)
+        .overrideTypes<PlayerLesson[], { merge: false }>())
 
-    if (allLessons && allLessons.length > 0) {
-        const organized = organizeLessons(allLessons as Lesson[])
-        const firstLesson = getFirstLessonFromTree(organized)
-        
-        if (firstLesson) {
-            redirect(`/learn/${courseId}/${firstLesson.id}`)
-        }
-    }
+    const [firstLesson] = flattenLessons(organizeLessons(allLessons))
+    if (firstLesson) redirect(`/learn/${courseId}/${firstLesson.id}`)
 
     // 3. If no lessons found
     return (

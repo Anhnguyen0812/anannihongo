@@ -23,8 +23,9 @@ import type { Database } from '@/types/supabase'
  * }
  * ```
  */
-export async function createClient() {
+export async function createClient({ preserveSessionOnly = false } = {}) {
     const cookieStore = await cookies()
+    const sessionOnly = preserveSessionOnly && cookieStore.get('session-only')?.value === 'true'
 
     return createServerClient<Database>(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -37,7 +38,9 @@ export async function createClient() {
                 setAll(cookiesToSet) {
                     try {
                         cookiesToSet.forEach(({ name, value, options }) =>
-                            cookieStore.set(name, value, options)
+                            cookieStore.set(name, value, sessionOnly && value
+                                ? { ...options, maxAge: undefined, expires: undefined }
+                                : options)
                         )
                     } catch {
                         // The `setAll` method was called from a Server Component.

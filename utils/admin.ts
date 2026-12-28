@@ -26,7 +26,7 @@ export async function isAdmin(): Promise<boolean> {
         .eq('id', user.id)
         .single()
 
-    return (profile as any)?.role === 'admin'
+    return profile?.role === 'admin'
 }
 
 /**
@@ -83,7 +83,7 @@ export async function getAdminStatus() {
         .single()
 
     return {
-        isAdmin: (profile as any)?.role === 'admin',
+        isAdmin: profile?.role === 'admin',
         user,
         profile
     }

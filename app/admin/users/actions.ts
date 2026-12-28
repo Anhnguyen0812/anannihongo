@@ -51,7 +51,6 @@ export async function updateUserProfile(userId: string, data: UpdateUserProfileD
     if (data.avatar_url !== undefined) updateData.avatar_url = data.avatar_url
     if (data.role !== undefined) updateData.role = data.role
 
-    console.log('Updating user profile:', userId, updateData)
 
     const { error } = await supabase
         .from('profiles')
@@ -104,75 +103,6 @@ export async function updateUserRole(userId: string, newRole: string) {
     if (error) {
         console.error('Error updating user role:', error)
         return { error: 'Có lỗi xảy ra khi cập nhật quyền người dùng' }
-    }
-
-    revalidatePath('/admin/users')
-    return { success: true }
-}
-
-/**
- * Server action to delete user profile
- * Note: This only deletes the profile, not the auth user
- * To fully delete user, you'd need admin SDK or Supabase Dashboard
- */
-export async function deleteUser(userId: string) {
-    const supabase = await createClient()
-
-    // Verify current user is admin
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-        return { error: 'Bạn chưa đăng nhập' }
-    }
-
-    const { data: currentProfile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single()
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((currentProfile as any)?.role !== 'admin') {
-        return { error: 'Bạn không có quyền thực hiện thao tác này' }
-    }
-
-    // Prevent admin from deleting themselves
-    if (userId === user.id) {
-        return { error: 'Bạn không thể xóa tài khoản của chính mình' }
-    }
-
-    // Check if target user is also admin
-    const { data: targetProfile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', userId)
-        .single()
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((targetProfile as any)?.role === 'admin') {
-        return { error: 'Không thể xóa tài khoản admin khác' }
-    }
-
-    // Delete user's progress first (if exists)
-    await supabase
-        .from('progress')
-        .delete()
-        .eq('user_id', userId)
-
-    // Delete user's notifications (if exists)
-    await supabase
-        .from('user_notifications')
-        .delete()
-        .eq('user_id', userId)
-
-    // Delete user profile
-    const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', userId)
-
-    if (error) {
-        console.error('Error deleting user profile:', error)
-        return { error: 'Có lỗi xảy ra khi xóa tài khoản người dùng' }
     }
 
     revalidatePath('/admin/users')

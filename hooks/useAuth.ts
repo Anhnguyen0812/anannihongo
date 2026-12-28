@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/utils/supabase/client'
-import type { User } from '@supabase/supabase-js'
-import type { Profile } from '@/types/supabase'
 
 const supabase = createClient()
 
-export function useAuth() {
+export function useAuth(enabled = true) {
     return useQuery({
+        enabled,
         queryKey: ['auth'],
         queryFn: async () => {
             const { data: { user }, error: userError } = await supabase.auth.getUser()

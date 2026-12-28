@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
         
         const { data: subscriptions, error } = await query as { 
             data: PushSubscriptionRecord[] | null, 
-            error: any 
+            error: unknown
         }
         
         if (error) {
@@ -112,7 +112,8 @@ export async function POST(request: NextRequest) {
                 try {
                     await webpush.sendNotification(pushSubscription, pushPayload)
                     return { success: true, endpoint: sub.endpoint }
-                } catch (error: any) {
+                } catch (reason) {
+                    const error = reason as {statusCode?:number;message?:string}
                     // Nếu subscription hết hạn, xóa khỏi database
                     if (error.statusCode === 410 || error.statusCode === 404) {
                         await supabaseAdmin
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
             })
         )
 
-        const sent = results.filter(r => r.status === 'fulfilled' && (r.value as any).success).length
+        const sent = results.filter(r => r.status === 'fulfilled' && r.value.success).length
         const failed = results.length - sent
 
         return NextResponse.json({ 

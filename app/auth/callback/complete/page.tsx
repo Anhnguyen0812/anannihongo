@@ -1,5 +1,6 @@
 "use client"
 
+import { destination } from '@/lib/destination'
 import { useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
@@ -13,7 +14,7 @@ import { Loader2 } from 'lucide-react'
 export default function CallbackCompletePage() {
     const router = useRouter()
     const searchParams = useSearchParams()
-    const redirectTo = searchParams.get('redirectTo') || '/learn'
+    const redirectTo = destination(searchParams.get('redirectTo'))
 
     useEffect(() => {
         const handleRememberMe = async () => {

@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import {z} from 'zod'
 import { NextRequest } from 'next/server'
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
@@ -82,7 +83,7 @@ const SYSTEM_PROMPT = `Bạn là AnAn - trợ lý AI thông minh của website A
 export async function POST(req: NextRequest) {
     // Check rate limit first
     const clientIP = getClientIP(req)
-    const { allowed, remaining, resetIn } = checkRateLimit(clientIP)
+    const { allowed, resetIn } = checkRateLimit(clientIP)
 
     if (!allowed) {
         const retryAfter = Math.ceil(resetIn / 1000)
@@ -105,7 +106,12 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        const { messages, screenContext } = await req.json()
+        const parsed = z.object({
+            messages: z.array(z.object({ role: z.enum(['user','assistant']), content: z.string() })).min(1),
+            screenContext: z.string().optional()
+        }).safeParse(await req.json())
+        if (!parsed.success) return Response.json({error:'Nội dung không hợp lệ'},{status:400})
+        const { messages, screenContext } = parsed.data
 
         if (!process.env.GEMINI_API_KEY) {
             return new Response(
@@ -121,7 +127,7 @@ export async function POST(req: NextRequest) {
 
         // Giới hạn history chỉ lấy 4 tin nhắn gần nhất (2 cặp hỏi-đáp)
         const recentMessages = messages.slice(-5) // 4 tin cũ + 1 tin mới
-        let history = recentMessages.slice(0, -1).map((msg: any) => ({
+        let history = recentMessages.slice(0, -1).map((msg) => ({
             role: msg.role === 'user' ? 'user' : 'model',
             parts: [{ text: msg.content.slice(0, 500) }], // Giới hạn mỗi tin 500 ký tự
         }))
@@ -178,11 +184,12 @@ export async function POST(req: NextRequest) {
                 'Connection': 'keep-alive',
             },
         })
-    } catch (error: any) {
+    } catch (reason) {
+        const error = reason instanceof Error ? reason : new Error('Không thể trả lời')
         console.error('Chat API Error:', error)
 
         // Handle rate limit error specifically
-        if (error.status === 429 || error.message?.includes('429') || error.message?.includes('quota')) {
+        if (error.message?.includes('429') || error.message?.includes('quota')) {
             return new Response(
                 JSON.stringify({
                     error: 'Hệ thống đang quá tải. Vui lòng thử lại sau 1 phút.',
@@ -193,7 +200,7 @@ export async function POST(req: NextRequest) {
         }
 
         return new Response(
-            JSON.stringify({ error: error.message || 'Có lỗi xảy ra' }),
+            JSON.stringify({ error: 'Không thể trả lời lúc này' }),
             { status: 500, headers: { 'Content-Type': 'application/json' } }
         )
     }

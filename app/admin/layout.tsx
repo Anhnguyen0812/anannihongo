@@ -23,6 +23,7 @@ export default async function AdminLayout({
     const navItems = [
         { href: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
         { href: '/admin/courses', icon: BookOpen, label: 'Khóa học' },
+        { href: '/admin/materials', icon: FileText, label: 'Chất lượng tài liệu' },
         { href: '/admin/lessons', icon: FileText, label: 'Bài học' },
         { href: '/admin/notifications', icon: Bell, label: 'Thông báo' },
         { href: '/admin/users', icon: Users, label: 'Người dùng' },

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { createAdminClient } from '@/utils/supabase/admin-client'
 import type { Lesson, Course } from '@/types/supabase'
 import { Plus, Pencil, Trash2, X, Check, Video, FileText, Search } from 'lucide-react'
@@ -25,11 +25,8 @@ export default function AdminLessonsPage() {
 
     const supabase = createAdminClient()
 
-    useEffect(() => {
-        fetchData()
-    }, [])
 
-    async function fetchData() {
+    const fetchData=useCallback(async () => {
         setLoading(true)
         const [lessonsResult, coursesResult] = await Promise.all([
             supabase.from('lessons').select('*').order('lesson_order', { ascending: true }),
@@ -39,7 +36,12 @@ export default function AdminLessonsPage() {
         setLessons(lessonsResult.data || [])
         setCourses(coursesResult.data || [])
         setLoading(false)
-    }
+    },[supabase])
+
+    useEffect(()=>{
+        const timer=setTimeout(fetchData,0)
+        return ()=>clearTimeout(timer)
+    },[fetchData])
 
     const filteredLessons = lessons.filter(lesson => {
         const matchesCourse = selectedCourseId === 'all' || lesson.course_id === selectedCourseId

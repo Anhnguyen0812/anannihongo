@@ -1,8 +1,7 @@
 // Service Worker for Push Notifications
-const CACHE_NAME = 'anan-nihongo-v1'
 
 // Install event
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
     console.log('Service Worker installed')
     self.skipWaiting()
 })

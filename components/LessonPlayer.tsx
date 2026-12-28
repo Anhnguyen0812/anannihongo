@@ -1,27 +1,38 @@
 "use client"
 
-import { useState, useEffect, useMemo, memo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, ChevronRight, ChevronLeft, FileText, Video, Menu, X, CheckCircle2, ChevronDown, Folder, Home, BookOpen, GraduationCap, User, Keyboard } from 'lucide-react'
 import { completeLesson, uncompleteLesson } from '@/app/learn/actions'
-import { useRouter } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { Lesson, Course, OrganizedLessons, FolderNode } from '@/types'
+import type { PlayerLesson, Course, OrganizedLessons, FolderNode } from '@/types'
+import { flattenLessons, sortedFolders } from '@/lib/lessonTree'
+import { preloadModule } from 'react-dom'
+import pdfPackage from 'pdfjs-dist/package.json'
 import { ChatbotSkeleton } from '@/components/skeletons'
+import {mediaKind} from '@/lib/media'
+import {createClient} from '@/utils/supabase/client'
+import LessonAudio, {YoutubeResume} from './LessonAudio'
+import ReportButton from './ReportButton'
+import { getPdfDriveId } from '@/lib/lessonPdf'
 
 // Lazy load heavy Chatbot component
 const Chatbot = dynamic(() => import('@/components/Chatbot'), {
     loading: () => <ChatbotSkeleton />,
     ssr: false,
 })
+const LessonPdfViewer = dynamic(() => import('@/components/LessonPdfViewer'), {
+    loading: () => <div role="status" className="grid h-full place-items-center text-sm text-slate-600">Đang mở trình đọc PDF…</div>,
+    ssr: false,
+})
 
 interface LessonPlayerProps {
-    currentLesson: Lesson
-    allLessons: Lesson[]
+    owner: string
     organizedLessons: OrganizedLessons
-    course: Course
-    user: any
+    course: Pick<Course, 'id' | 'title'>
+    children: ReactNode
 }
 
 // Recursive Folder Component
@@ -50,14 +61,12 @@ const FolderItem = ({
     }
 
     const isCurrentPath = containsCurrentLesson(content)
-    const [isOpen, setIsOpen] = useState(isCurrentPath)
-
-    // Update isOpen when currentLessonId changes (for navigation)
-    useEffect(() => {
-        if (isCurrentPath) {
-            setIsOpen(true)
-        }
-    }, [currentLessonId, isCurrentPath])
+    const activeLessonId = isCurrentPath ? currentLessonId : null
+    const [folder, setFolder] = useState({ activeLessonId, isOpen: isCurrentPath })
+    if (folder.activeLessonId !== activeLessonId) {
+        setFolder({ activeLessonId, isOpen: isCurrentPath || folder.isOpen })
+    }
+    const { isOpen } = folder
 
     const hasChildren = content._children && Object.keys(content._children).length > 0
     const hasLessons = content._lessons && content._lessons.length > 0
@@ -65,7 +74,8 @@ const FolderItem = ({
     return (
         <div className="select-none">
             <button
-                onClick={() => setIsOpen(!isOpen)}
+                aria-expanded={isOpen}
+                onClick={() => setFolder(previous => ({ ...previous, isOpen: !previous.isOpen }))}
                 className={`
           w-full flex items-center gap-2 p-2 hover:bg-primary/5 rounded-lg transition-colors
           ${level === 0 ? 'font-bold text-foreground' : 'text-sm font-medium text-muted-foreground'}
@@ -82,14 +92,52 @@ const FolderItem = ({
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
-                        initial={{ height: 0, opacity: 0 }}
+                        initial={isCurrentPath ? false : { height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         className="overflow-hidden"
                     >
+                        {/* Render Lessons (Sorted Alphabetically) */}
+                        {hasLessons && (
+                            <div className="space-y-1 mt-1 mb-2">
+                                {content._lessons.map((lesson) => (
+                                    <Link
+                                        key={lesson.id}
+                                        href={`/learn/${courseId}/${lesson.id}`}
+                                        prefetch={false}
+                                        aria-current={lesson.id === currentLessonId ? 'page' : undefined}
+                                        scroll={false}
+                                        className={`
+                      block py-2 pr-2 rounded-lg transition-all text-sm border-l-4
+                      ${lesson.id === currentLessonId
+                                                ? 'bg-stone-200/80 dark:bg-zinc-800/80 text-primary font-semibold border-primary shadow-sm'
+                                                : 'border-transparent text-muted-foreground hover:bg-primary/5 hover:text-foreground'
+                                            }
+                    `}
+                                        style={{ paddingLeft: `${(level + 1) * 12 + 24}px` }}
+                                    >
+                                        <div className="flex items-start gap-2">
+                                            <div className="mt-0.5 shrink-0">
+                                                {lesson.is_completed ? (
+                                                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                                ) : /\.(pdf|docx?|pptx?|xlsx?)$/i.test(lesson.title || '') ? (
+                                                    <FileText className={`h-4 w-4 ${lesson.id === currentLessonId ? 'text-primary fill-primary/20' : ''}`} />
+                                                ) : mediaKind(lesson)==='MP3' ? (
+                                                    <span className="text-[10px] text-indigo-700">MP3</span>
+                                                ) : mediaKind(lesson)==='Video' ? (
+                                                    <Video className={`h-4 w-4 ${lesson.id === currentLessonId ? 'text-primary fill-primary/20' : ''}`} />
+                                                ) : (
+                                                    <FileText className={`h-4 w-4 ${lesson.id === currentLessonId ? 'text-primary fill-primary/20' : ''}`} />
+                                                )}
+                                            </div>
+                                            <span className="line-clamp-2 leading-tight">{lesson.title}</span>
+                                        </div>
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
                         {/* Render Sub-folders (Sorted Alphabetically) */}
-                        {hasChildren && Object.entries(content._children)
-                            .sort(([a], [b]) => a.localeCompare(b, 'vi', { numeric: true }))
+                        {hasChildren && sortedFolders(content._children)
                             .map(([childName, childContent]) => (
                                 <FolderItem
                                     key={childName}
@@ -100,44 +148,6 @@ const FolderItem = ({
                                     level={level + 1}
                                 />
                             ))}
-
-                        {/* Render Lessons (Sorted Alphabetically) */}
-                        {hasLessons && (
-                            <div className="space-y-1 mt-1 mb-2">
-                                {content._lessons
-                                    .sort((a, b) => a.title.localeCompare(b.title, 'vi', { numeric: true }))
-                                    .map((lesson) => (
-                                        <Link
-                                            key={lesson.id}
-                                            href={`/learn/${courseId}/${lesson.id}`}
-                                            scroll={false} // Prevent full page scroll reset
-                                            className={`
-                      block py-2 pr-2 rounded-lg transition-all text-sm border-l-4
-                      ${lesson.id === currentLessonId
-                                                    ? 'bg-stone-200/80 dark:bg-zinc-800/80 text-primary font-semibold border-primary shadow-sm'
-                                                    : 'border-transparent text-muted-foreground hover:bg-primary/5 hover:text-foreground'
-                                                }
-                    `}
-                                            style={{ paddingLeft: `${(level + 1) * 12 + 24}px` }}
-                                        >
-                                            <div className="flex items-start gap-2">
-                                                <div className="mt-0.5 shrink-0">
-                                                    {lesson.is_completed ? (
-                                                        <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                                    ) : /\.(pdf|docx?|pptx?|xlsx?)$/i.test(lesson.title || '') ? (
-                                                        <FileText className={`h-4 w-4 ${lesson.id === currentLessonId ? 'text-primary fill-primary/20' : ''}`} />
-                                                    ) : lesson.video_url || lesson.drive_file_id ? (
-                                                        <Video className={`h-4 w-4 ${lesson.id === currentLessonId ? 'text-primary fill-primary/20' : ''}`} />
-                                                    ) : (
-                                                        <FileText className={`h-4 w-4 ${lesson.id === currentLessonId ? 'text-primary fill-primary/20' : ''}`} />
-                                                    )}
-                                                </div>
-                                                <span className="line-clamp-2 leading-tight">{lesson.title}</span>
-                                            </div>
-                                        </Link>
-                                    ))}
-                            </div>
-                        )}
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -145,19 +155,56 @@ const FolderItem = ({
     )
 }
 
-export default function LessonPlayer({
+export default function LessonPlayer(props: LessonPlayerProps) {
+    const { lessonId } = useParams<{ lessonId: string }>()
+    const allLessons = useMemo(() => flattenLessons(props.organizedLessons), [props.organizedLessons])
+    const currentLesson = allLessons.find(lesson => String(lesson.id) === lessonId)
+
+    return (
+        <>
+            {currentLesson && <LessonWorkspace {...props} allLessons={allLessons} currentLesson={currentLesson} />}
+            {props.children}
+        </>
+    )
+}
+
+function initialPlayback(lessonId: number) {
+    return { lessonId, iframeLoaded: false, isPlaying: false, isMuted: false }
+}
+
+function LessonWorkspace({
+    owner,
     currentLesson,
     allLessons,
     organizedLessons,
     course,
-    user,
-}: LessonPlayerProps) {
+}: LessonPlayerProps & { currentLesson: PlayerLesson; allLessons: PlayerLesson[] }) {
+    const [filter,setFilter] = useState('')
+    const [kind,setKind] = useState('')
+    const [incomplete,setIncomplete] = useState(false)
+    const [warning,setWarning] = useState('')
+    const results = useMemo(()=>!incomplete && !filter && !kind ? [] : allLessons.filter(l =>
+        (!incomplete || !l.is_completed) && (!kind || mediaKind(l)===kind) &&
+        (l.title+' '+(l.section??'')).toLocaleLowerCase('vi').includes(filter.trim().toLocaleLowerCase('vi'))
+    ),[filter,kind,incomplete,allLessons])
+    useEffect(()=>{
+        let active=true
+        const timer = setTimeout(async()=>{
+            const {error}=await createClient().from('progress').upsert({
+                user_id:owner, lesson_id:currentLesson.id,last_watched_at:new Date().toISOString()
+            },{onConflict:'user_id,lesson_id'})
+            if(active) setWarning(error?'Chưa lưu được vị trí bài học':'')
+        },800)
+        return ()=>{active=false;clearTimeout(timer)}
+    },[currentLesson.id,owner])
     const [isCompleting, setIsCompleting] = useState(false)
-    const [sidebarOpen, setSidebarOpen] = useState(true)
-    const [iframeLoaded, setIframeLoaded] = useState(false)
+    const [sidebarOpen, setSidebarOpen] = useState(false)
     const [showShortcuts, setShowShortcuts] = useState(false)
-    const [isPlaying, setIsPlaying] = useState(false)
-    const [isMuted, setIsMuted] = useState(false)
+    const [playback, setPlayback] = useState(() => initialPlayback(currentLesson.id))
+    if (playback.lessonId !== currentLesson.id) {
+        setPlayback(initialPlayback(currentLesson.id))
+    }
+    const { iframeLoaded, isPlaying, isMuted } = playback
     const router = useRouter()
     
     // Refs
@@ -167,92 +214,61 @@ export default function LessonPlayer({
     // Check if current lesson is a YouTube video
     const isYouTubeVideo = currentLesson.drive_file_id?.startsWith('yt:')
     const youtubeVideoId = isYouTubeVideo ? currentLesson.drive_file_id?.slice(3) : null
+    const pdfDriveId = getPdfDriveId(currentLesson)
 
-    // Reset loading state when lesson changes
-    useEffect(() => {
-        setIframeLoaded(false)
-        setIsPlaying(false)
-        setIsMuted(false)
-    }, [currentLesson.id])
-
-    // Control YouTube via postMessage API
+    if (pdfDriveId) {
+        const root = '/api/pdf-assets/' + pdfPackage.version
+        preloadModule(root + '/build/pdf.min.mjs')
+        preloadModule(root + '/web/pdf_viewer.mjs')
+    }
 
     // Control YouTube via postMessage API
-    const sendYouTubeCommand = useCallback((command: string, args?: any) => {
+    const sendYouTubeCommand = useCallback((command: string) => {
         if (youtubeIframeRef.current?.contentWindow) {
             youtubeIframeRef.current.contentWindow.postMessage(
                 JSON.stringify({
                     event: 'command',
                     func: command,
-                    args: args || []
+                    args: []
                 }),
-                '*'
+                'https://www.youtube.com'
             )
         }
     }, [])
 
-    // Flatten lessons based on sorted tree structure (moved before handleKeyPress)
-    const sortedFlatLessons = useMemo(() => {
-        const getSortedFlatLessons = (organized: OrganizedLessons): Lesson[] => {
-            let lessons: Lesson[] = []
-
-            const sortedFolders = Object.entries(organized).sort(([a], [b]) =>
-                a.localeCompare(b, 'vi', { numeric: true })
-            )
-
-            for (const [_, content] of sortedFolders) {
-                // 1. First, get lessons from current folder (before sub-folders)
-                if (content._lessons) {
-                    const sorted = [...content._lessons].sort((a, b) =>
-                        a.title.localeCompare(b.title, 'vi', { numeric: true })
-                    )
-                    lessons = [...lessons, ...sorted]
-                }
-
-                // 2. Then, recursively get lessons from sub-folders
-                if (content._children) {
-                    lessons = [...lessons, ...getSortedFlatLessons(content._children)]
-                }
-            }
-            return lessons
-        }
-
-        return getSortedFlatLessons(organizedLessons)
-    }, [organizedLessons])
-
     // Keyboard shortcuts handler - uses postMessage for YouTube control
     const handleKeyPress = useCallback((e: KeyboardEvent) => {
         // Don't trigger shortcuts when typing in input fields
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+            e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement ||
+            (e.target instanceof HTMLElement && e.target.isContentEditable)) {
             return
         }
         
         switch (e.key.toLowerCase()) {
             case ' ': // Space - Play/Pause
             case 'k': // K - Play/Pause (YouTube style)
-                e.preventDefault()
                 if (isYouTubeVideo) {
+                    e.preventDefault()
                     // Toggle play/pause using internal state
                     if (isPlaying) {
                         sendYouTubeCommand('pauseVideo')
-                        setIsPlaying(false)
                     } else {
                         sendYouTubeCommand('playVideo')
-                        setIsPlaying(true)
                     }
+                    setPlayback(previous => ({ ...previous, isPlaying: !previous.isPlaying }))
                 }
                 break
                 
             case 'm': // M - Mute/Unmute
-                e.preventDefault()
                 if (isYouTubeVideo) {
+                    e.preventDefault()
                     if (isMuted) {
                         sendYouTubeCommand('unMute')
-                        setIsMuted(false)
                     } else {
                         sendYouTubeCommand('mute')
-                        setIsMuted(true)
                     }
+                    setPlayback(previous => ({ ...previous, isMuted: !previous.isMuted }))
                 }
                 break
                 
@@ -275,10 +291,10 @@ export default function LessonPlayer({
             case 'n': // N - Next lesson
                 e.preventDefault()
                 {
-                    const idx = sortedFlatLessons.findIndex(l => l.id === currentLesson.id)
-                    const next = idx < sortedFlatLessons.length - 1 ? sortedFlatLessons[idx + 1] : null
+                    const idx = allLessons.findIndex(l => l.id === currentLesson.id)
+                    const next = idx < allLessons.length - 1 ? allLessons[idx + 1] : null
                     if (next) {
-                        router.push(`/learn/${course.id}/${next.id}`)
+                        router.push(`/learn/${course.id}/${next.id}`, { scroll: false })
                     }
                 }
                 break
@@ -286,15 +302,15 @@ export default function LessonPlayer({
             case 'p': // P - Previous lesson
                 e.preventDefault()
                 {
-                    const idx = sortedFlatLessons.findIndex(l => l.id === currentLesson.id)
-                    const prev = idx > 0 ? sortedFlatLessons[idx - 1] : null
+                    const idx = allLessons.findIndex(l => l.id === currentLesson.id)
+                    const prev = idx > 0 ? allLessons[idx - 1] : null
                     if (prev) {
-                        router.push(`/learn/${course.id}/${prev.id}`)
+                        router.push(`/learn/${course.id}/${prev.id}`, { scroll: false })
                     }
                 }
                 break
         }
-    }, [isYouTubeVideo, isPlaying, isMuted, router, course.id, sortedFlatLessons, currentLesson.id, sendYouTubeCommand])
+    }, [isYouTubeVideo, isPlaying, isMuted, router, course.id, allLessons, currentLesson.id, sendYouTubeCommand])
 
     // Add keyboard event listener
     useEffect(() => {
@@ -305,7 +321,7 @@ export default function LessonPlayer({
     // Helper function to get video embed URL
     // Supports both Google Drive and YouTube videos
     // YouTube videos are stored with 'yt:' prefix in drive_file_id
-    const getVideoEmbedUrl = (lesson: Lesson): string | null => {
+    const getVideoEmbedUrl = (lesson: PlayerLesson): string | null => {
         if (!lesson.drive_file_id) return null
         
         // Check if it's a YouTube video (prefixed with 'yt:')
@@ -319,6 +335,11 @@ export default function LessonPlayer({
     }
 
     const videoEmbedUrl = getVideoEmbedUrl(currentLesson)
+    const markIframeLoaded = () => {
+        setPlayback(previous => previous.lessonId === currentLesson.id
+            ? { ...previous, iframeLoaded: true }
+            : previous)
+    }
 
     const handleComplete = async () => {
         setIsCompleting(true)
@@ -326,8 +347,9 @@ export default function LessonPlayer({
         setIsCompleting(false)
 
         if (result.success) {
+            setWarning('')
             router.refresh()
-        }
+        } else setWarning('Chưa lưu được tiến độ. Vui lòng thử lại.')
     }
 
     const handleUncomplete = async () => {
@@ -336,14 +358,15 @@ export default function LessonPlayer({
         setIsCompleting(false)
 
         if (result.success) {
+            setWarning('')
             router.refresh()
-        }
+        } else setWarning('Chưa lưu được tiến độ. Vui lòng thử lại.')
     }
 
     // Find next/prev lesson based on SORTED FLAT LIST
-    const currentIndex = sortedFlatLessons.findIndex(l => l.id === currentLesson.id)
-    const nextLesson = currentIndex < sortedFlatLessons.length - 1 ? sortedFlatLessons[currentIndex + 1] : null
-    const prevLesson = currentIndex > 0 ? sortedFlatLessons[currentIndex - 1] : null
+    const currentIndex = allLessons.findIndex(l => l.id === currentLesson.id)
+    const nextLesson = currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null
+    const prevLesson = currentIndex > 0 ? allLessons[currentIndex - 1] : null
 
     // Prefetch next lesson route for faster navigation
     useEffect(() => {
@@ -356,14 +379,15 @@ export default function LessonPlayer({
     const completedLessons = allLessons.filter(l => l.is_completed).length
     const totalLessons = allLessons.length
     const progressPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0
+    const exerciseLevel = course.title.match(/\bN[45]\b/i)?.[0].toUpperCase()
 
     return (
-        <div className="h-screen flex flex-col bg-background overflow-hidden">
+        <div className="h-dvh flex flex-col bg-background overflow-hidden">
             {/* Header */}
             <header className="h-16 bg-white border-b border-border/50 shadow-sm flex items-center justify-between px-4 md:px-6 z-50 shrink-0">
                 {/* Left: Logo & Breadcrumb */}
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <Link href="/" className="flex items-center gap-2 shrink-0 group">
+                    <Link prefetch={false} href="/" className="flex items-center gap-2 shrink-0 group">
                         <div className="h-9 w-9 rounded-lg overflow-hidden shadow-sm group-hover:shadow-md transition-shadow">
                             <img src="/logo.svg" alt="AnAn Nihongo Logo" className="h-full w-full object-contain" />
                         </div>
@@ -371,16 +395,16 @@ export default function LessonPlayer({
 
                     {/* Breadcrumb */}
                     <nav className="hidden md:flex items-center gap-1 text-sm min-w-0">
-                        <Link href="/" className="text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
+                        <Link prefetch={false} href="/" className="text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
                             <Home className="h-3.5 w-3.5" />
                         </Link>
                         <ChevronRight className="h-3.5 w-3.5 text-border shrink-0" />
-                        <Link href="/learn" className="text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
+                        <Link prefetch={false} href="/learn" className="text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
                             <BookOpen className="h-3.5 w-3.5" />
                             <span>Học</span>
                         </Link>
                         <ChevronRight className="h-3.5 w-3.5 text-border shrink-0" />
-                        <Link href={`/learn/${course?.id}`} className="text-muted-foreground hover:text-primary transition-colors truncate max-w-[120px]">
+                        <Link prefetch={false} href={`/learn/${course?.id}`} className="text-muted-foreground hover:text-primary transition-colors truncate max-w-[120px]">
                             {course?.title}
                         </Link>
                         <ChevronRight className="h-3.5 w-3.5 text-border shrink-0" />
@@ -419,6 +443,7 @@ export default function LessonPlayer({
 
                     {/* Profile Link */}
                     <Link
+                        prefetch={false}
                         href="/profile"
                         className="hidden sm:flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
                     >
@@ -426,8 +451,12 @@ export default function LessonPlayer({
                         <span className="hidden xl:inline">Hồ sơ</span>
                     </Link>
 
+                    <ReportButton key={currentLesson.id} lessonId={currentLesson.id} />
                     {/* Sidebar Toggle */}
                     <button
+                        aria-label="Mục lục bài học"
+                        aria-controls="lesson-list"
+                        aria-expanded={sidebarOpen}
                         onClick={() => setSidebarOpen(!sidebarOpen)}
                         className="p-2 hover:bg-primary/10 rounded-lg transition-colors lg:hidden"
                     >
@@ -436,13 +465,22 @@ export default function LessonPlayer({
                 </div>
             </header>
 
-            <div className="flex-1 flex overflow-hidden">
+            {warning && <p role="alert" className="bg-amber-50 p-1 text-center text-xs text-amber-900">{warning}</p>}
+            {isYouTubeVideo && <YoutubeResume key={currentLesson.id} owner={owner} lessonId={currentLesson.id} frame={youtubeIframeRef}/>}
+            <div className="relative flex-1 flex overflow-hidden">
                 {/* Main Content (Player) */}
                 <main className="flex-1 overflow-y-auto bg-black/5 relative">
                     <div className="container mx-auto px-2 py-2 max-w-[1600px] h-full flex flex-col">
 
                         {/* Video Player Container */}
                         <div className="flex-1 flex flex-col justify-center min-h-0">
+                            {mediaKind(currentLesson)==='MP3' && currentLesson.drive_file_id ? (
+                                <LessonAudio key={currentLesson.id} owner={owner} lessonId={currentLesson.id} title={currentLesson.title} driveId={currentLesson.drive_file_id}/>
+                            ) : pdfDriveId ? (
+                                <div ref={playerContainerRef} className="h-full min-h-0 w-full overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-border/50">
+                                    <LessonPdfViewer owner={owner} key={currentLesson.id} lessonId={currentLesson.id} title={currentLesson.title} driveId={pdfDriveId} />
+                                </div>
+                            ) : (
                             <div 
                                 ref={playerContainerRef}
                                 className="aspect-video bg-black rounded-lg overflow-hidden shadow-xl ring-1 ring-border/50 w-full max-h-full relative group"
@@ -488,20 +526,22 @@ export default function LessonPlayer({
                                 {/* Video Player - YouTube iframe with enablejsapi for postMessage control */}
                                 {isYouTubeVideo ? (
                                     <iframe
+                                        key={currentLesson.id}
                                         ref={youtubeIframeRef}
                                         src={`https://www.youtube.com/embed/${youtubeVideoId}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1`}
                                         className={`w-full h-full transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
                                         allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                         allowFullScreen
-                                        onLoad={() => setIframeLoaded(true)}
+                                        onLoad={markIframeLoaded}
                                     />
                                 ) : (
                                     <iframe
+                                        key={currentLesson.id}
                                         src={videoEmbedUrl || ''}
                                         className={`w-full h-full transition-opacity duration-500 ${iframeLoaded ? 'opacity-100' : 'opacity-0'}`}
                                         allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                                         allowFullScreen
-                                        onLoad={() => setIframeLoaded(true)}
+                                        onLoad={markIframeLoaded}
                                     />
                                 )}
 
@@ -519,30 +559,39 @@ export default function LessonPlayer({
                                     </div>
                                 )}
                             </div>
+                            )}
                         </div>
 
                         {/* Compact Lesson Info & Controls */}
-                        <div className="mt-3 bg-white rounded-xl p-4 border border-border/50 shadow-sm shrink-0">
-                            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="mt-1.5 shrink-0 rounded-xl border border-border/50 bg-white px-2.5 py-1.5 shadow-sm sm:px-3">
+                            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5">
 
-                                {/* Left: Title & Info */}
-                                <div className="flex-1 min-w-0 text-center md:text-left w-full">
-                                    <h1 className="text-base font-bold text-heading truncate" title={currentLesson.title}>
-                                        {currentLesson.title}
-                                    </h1>
-                                    <div className="flex items-center justify-center md:justify-start gap-3 text-xs text-text-muted mt-1">
-                                        {currentLesson.video_url || currentLesson.drive_file_id ? <Video className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
-                                        <span>{currentLesson.video_url || currentLesson.drive_file_id ? 'Video' : 'PDF'}</span>
-                                        <span className="text-border">|</span>
-                                        <span>Bài {currentIndex + 1}</span>
-                                    </div>
+                                <h1 className="col-span-2 min-w-0 truncate text-sm leading-5 font-bold text-heading sm:col-span-1" title={currentLesson.title}>
+                                    {currentLesson.title}
+                                </h1>
+                                <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs text-text-muted sm:col-start-1 sm:row-start-2">
+                                    {pdfDriveId || currentLesson.type === 'pdf' ? <FileText className="size-3 shrink-0" /> : <Video className="size-3 shrink-0" />}
+                                    <span className="hidden sm:inline">{mediaKind(currentLesson)}</span>
+                                    <span>Bài {currentIndex + 1}</span>
+                                    {exerciseLevel && (
+                                        <Link
+                                            prefetch={false}
+                                            href={`/practice/exercises?level=${exerciseLevel}`}
+                                            aria-label={`Luyện bài tập ${exerciseLevel}`}
+                                            className="inline-flex min-h-7 items-center gap-1 rounded-md bg-indigo-50 px-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                        >
+                                            <BookOpen className="size-3" aria-hidden="true" /> <span className="hidden md:inline">Luyện bài tập</span> {exerciseLevel}
+                                        </Link>
+                                    )}
                                 </div>
 
                                 {/* Right: Controls */}
-                                <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-center">
+                                <div className="col-start-2 flex items-center gap-1 sm:row-span-2 sm:row-start-1">
                                     <Link
+                                        prefetch={false}
                                         href={prevLesson ? `/learn/${course.id}/${prevLesson.id}` : '#'}
-                                        className={`btn-secondary h-9 px-3 text-xs gap-1 ${!prevLesson && 'opacity-50 pointer-events-none'}`}
+                                        scroll={false}
+                                        className={`btn-secondary h-8 gap-1 px-1.5 py-0 text-xs sm:px-2 ${!prevLesson && 'opacity-50 pointer-events-none'}`}
                                         title="Bài trước"
                                     >
                                         <ChevronLeft className="h-4 w-4" />
@@ -553,7 +602,7 @@ export default function LessonPlayer({
                                         <button
                                             onClick={handleUncomplete}
                                             disabled={isCompleting}
-                                            className="btn-secondary h-9 px-4 text-xs gap-2 border-green-200 bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800"
+                                            className="btn-secondary h-8 gap-1 border-green-200 bg-green-50 px-2 py-0 text-xs text-green-700 hover:bg-green-100 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400"
                                         >
                                             <CheckCircle2 className="h-4 w-4" />
                                             <span className="font-medium">Đã xong</span>
@@ -562,7 +611,7 @@ export default function LessonPlayer({
                                         <button
                                             onClick={handleComplete}
                                             disabled={isCompleting}
-                                            className="btn-primary h-9 px-4 text-xs gap-2"
+                                            className="btn-primary h-8 gap-1 px-2 py-0 text-xs"
                                         >
                                             <Check className="h-4 w-4" />
                                             <span>{isCompleting ? '...' : 'Hoàn thành'}</span>
@@ -570,8 +619,10 @@ export default function LessonPlayer({
                                     )}
 
                                     <Link
+                                        prefetch={false}
                                         href={nextLesson ? `/learn/${course.id}/${nextLesson.id}` : '#'}
-                                        className={`btn-primary h-9 px-3 text-xs gap-1 ${!nextLesson && 'opacity-50 pointer-events-none'}`}
+                                        scroll={false}
+                                        className={`btn-primary h-8 gap-1 px-1.5 py-0 text-xs sm:px-2 ${!nextLesson && 'opacity-50 pointer-events-none'}`}
                                         title="Bài tiếp theo"
                                     >
                                         <span className="hidden sm:inline">Tiếp</span>
@@ -585,38 +636,48 @@ export default function LessonPlayer({
                 </main>
 
                 {/* Sidebar (Lesson List) */}
-                <AnimatePresence mode='wait'>
-                    {sidebarOpen && (
-                        <motion.aside
-                            initial={{ width: 0, opacity: 0 }}
-                            animate={{ width: 320, opacity: 1 }}
-                            exit={{ width: 0, opacity: 0 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                            className="h-full bg-white border-l border-border/50 flex flex-col shrink-0 z-40 absolute lg:relative right-0 shadow-xl lg:shadow-md"
-                        >
-                            <div className="p-4 border-b border-border/50 flex items-center justify-between bg-white sticky top-0 z-10 h-14">
-                                <h2 className="font-bold text-base text-heading">Nội dung</h2>
-                                <span className="text-xs font-medium px-2.5 py-1 bg-primary/10 text-primary rounded-full">
-                                    {allLessons.length} bài
-                                </span>
-                            </div>
+                <aside
+                    id="lesson-list"
+                    onClick={event => {
+                        if (event.target instanceof Element && event.target.closest('a')) setSidebarOpen(false)
+                    }}
+                    className={`${sidebarOpen ? 'flex' : 'hidden'} absolute right-0 z-40 h-full w-80 max-w-full shrink-0 flex-col border-l border-border/50 bg-white shadow-xl lg:relative lg:flex lg:shadow-md`}
+                >
+                    <div className="p-4 border-b border-border/50 flex items-center justify-between bg-white sticky top-0 z-10 h-14">
+                        <h2 className="font-bold text-base text-heading">Nội dung</h2>
+                        <span className="text-xs font-medium px-2.5 py-1 bg-primary/10 text-primary rounded-full">
+                            {allLessons.length} bài
+                        </span>
+                    </div>
 
-                            <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
-                                {Object.entries(organizedLessons)
-                                    .sort(([a], [b]) => a.localeCompare(b, 'vi', { numeric: true }))
-                                    .map(([folderName, content]) => (
-                                        <FolderItem
-                                            key={folderName}
-                                            name={folderName}
-                                            content={content}
-                                            courseId={course.id}
-                                            currentLessonId={currentLesson.id}
-                                        />
-                                    ))}
-                            </div>
-                        </motion.aside>
-                    )}
-                </AnimatePresence>
+                    <div className="space-y-2 border-b border-slate-100 p-3 text-sm">
+                        <input type="search" aria-label="Tìm bài học" placeholder="Tìm tên bài hoặc thư mục…" value={filter} onChange={e=>setFilter(e.target.value)} className="w-full rounded-lg border border-slate-200 p-2"/>
+                        <div className="flex items-center justify-between gap-1">
+                            <select className="rounded-lg bg-slate-100 p-2" aria-label="Loại tài liệu" value={kind} onChange={e=>setKind(e.target.value)}>
+                                <option value="">Tất cả</option>
+                                {['PDF','MP3','Video','Tài liệu','Ảnh'].map(k=><option key={k}>{k}</option>)}
+                            </select>
+                            <label><input type="checkbox" checked={incomplete} onChange={e=>setIncomplete(e.target.checked)}/> Chưa hoàn thành</label>
+                        </div>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-3 pb-24 custom-scrollbar">
+                        {filter || kind || incomplete ? <>
+                            <p className="mb-2 text-xs text-slate-500">{results.length} kết quả</p>
+                            {results.map(l=><Link key={l.id} scroll={false} prefetch={false} href={`/learn/${course.id}/${l.id}`} className="block rounded-lg p-2 text-sm hover:bg-indigo-50">
+                                <span className="block truncate text-xs text-indigo-600">{mediaKind(l)} · {l.section}</span>{l.title}
+                            </Link>)}
+                        </> : sortedFolders(organizedLessons)
+                            .map(([folderName, content]) => (
+                                <FolderItem
+                                    key={folderName}
+                                    name={folderName}
+                                    content={content}
+                                    courseId={course.id}
+                                    currentLessonId={currentLesson.id}
+                                />
+                            ))}
+                    </div>
+                </aside>
             </div>
 
             {/* Keyboard Shortcuts Modal */}
@@ -697,6 +758,7 @@ export default function LessonPlayer({
 
             {/* Chatbot with lesson context including video/file link */}
             <Chatbot
+                inLesson
                 screenContext={`Khóa: ${course?.title?.slice(0, 30)}. Bài: ${currentLesson.title?.slice(0, 50)}. Link: https://drive.google.com/file/d/${currentLesson.drive_file_id}/view`}
             />
         </div>
