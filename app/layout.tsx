@@ -30,7 +30,7 @@ export default function RootLayout({
   return (
     <html lang="vi" className="scroll-smooth mdl-js" suppressHydrationWarning>
       <body
-        className={`${notoSansJP.variable} font-sans antialiased`}
+        className={`${notoSansJP.variable} font-sans antialiased bg-background text-foreground`}
       >
         <ClientProviders>
           {children}
