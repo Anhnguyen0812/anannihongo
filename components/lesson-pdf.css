@@ -1,0 +1,2 @@
+/* Keep the third-party stylesheet below the site's unlayered page rules. */
+@import 'pdfjs-dist/web/pdf_viewer.css' layer(pdfjs);

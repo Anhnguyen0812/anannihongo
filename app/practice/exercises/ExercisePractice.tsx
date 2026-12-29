@@ -8,6 +8,8 @@ import {
     Check,
     CircleCheck,
     ClipboardList,
+    Clock3,
+    NotebookPen,
     Headphones,
     Languages,
     ListChecks,
@@ -41,10 +43,8 @@ const modes = {
 type Mode = 'mixed' | ExerciseKind
 const kinds: ExerciseKind[] = ['choice', 'fill', 'translation', 'order', 'reading', 'listening']
 const practiceModes: Mode[] = ['mixed', ...kinds]
-const buttonPrimary =
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600'
-const buttonSecondary =
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600'
+const buttonPrimary = 'study-action min-h-11'
+const buttonSecondary = 'study-action-secondary min-h-11'
 
 type PreparedQuestion = { exercise: Exercise; options: string[] }
 type Result = { exercise: Exercise; answer: string; correct: boolean }
@@ -117,7 +117,7 @@ export default function ExercisePractice({ owner, initialLevel }: { owner: strin
     }
 
     return (
-        <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-7 sm:px-8 sm:pt-11">
+        <main className="zen-container pb-12 pt-6 sm:pt-10">
             {session ? (
                 <QuizSession
                     key={session.attempt}
@@ -130,26 +130,18 @@ export default function ExercisePractice({ owner, initialLevel }: { owner: strin
                 />
             ) : (
                 <>
-                    <header className="relative isolate overflow-hidden rounded-3xl border border-indigo-100 bg-linear-to-br from-[#eef0ff] via-[#f7f5fe] to-[#fff0f5] px-5 py-7 sm:px-9 sm:py-10">
-                        <div className="relative z-10 max-w-xl">
-                            <h1 className="text-3xl font-bold tracking-tight text-[#232256] sm:text-4xl">
+                    <header className="mb-6 flex flex-wrap items-end justify-between gap-5 border-b border-border pb-5 sm:mb-8 sm:pb-6">
+                        <div>
+                            <h1 className="text-3xl font-bold tracking-tight text-heading sm:text-4xl">
                                 Bài tập tiếng Nhật
                             </h1>
-                            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-600 sm:text-base">
-                                Luyện N5–N4 theo dạng câu hỏi. Xem giải thích sau mỗi câu và ôn lại phần chưa chắc.
+                            <p className="mt-2 text-sm text-text-muted sm:text-base">
+                                Chọn dạng bài để luyện hoặc làm đề thi thử có tính giờ.
                             </p>
                         </div>
-                        <BookOpenText
-                            aria-hidden="true"
-                            strokeWidth={1.2}
-                            className="absolute -bottom-8 right-8 hidden size-48 -rotate-12 text-indigo-200/60 sm:block"
-                        />
-                    </header>
-
-                    <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
                         <fieldset>
-                            <legend className="mb-2 text-sm font-semibold text-slate-800">Cấp độ</legend>
-                            <div className="inline-flex gap-1 rounded-xl bg-slate-100 p-1">
+                            <legend className="mb-1.5 text-xs font-semibold text-text-muted">Cấp độ JLPT</legend>
+                            <div className="inline-flex gap-1 rounded-xl border border-border bg-secondary p-1">
                                 {(['N5', 'N4'] as const).map((item) => (
                                     <label key={item} className="cursor-pointer">
                                         <input
@@ -163,23 +155,84 @@ export default function ExercisePractice({ owner, initialLevel }: { owner: strin
                                                 setTopic('')
                                             }}
                                         />
-                                        <span className="block rounded-lg px-5 py-2 text-sm font-semibold text-slate-600 peer-checked:bg-indigo-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-600">
+                                        <span className="block rounded-lg px-5 py-2 text-sm font-bold text-body-text peer-checked:bg-card peer-checked:text-primary peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-primary">
                                             {item}
                                         </span>
                                     </label>
                                 ))}
                             </div>
                         </fieldset>
-                        <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-                            <section className="rounded-xl bg-indigo-50 p-4">
-                                <h2 className="font-bold text-indigo-950">Thi thử JLPT rút gọn · {level}</h2>
-                                <p className="my-2">
-                                    {bank.length} câu · 15 phút · Chấm theo kỹ năng sau khi nộp. Điểm luyện tập
-                                    không quy đổi sang điểm JLPT.
+                    </header>
+
+                    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.44fr)] lg:gap-6">
+                        <section className="study-panel p-4 sm:p-6">
+                            <fieldset>
+                                <legend className="mb-4 text-xl font-bold text-heading">
+                                    Luyện theo dạng bài
+                                </legend>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {practiceModes.map((item) => {
+                                        const { label, description, icon: Icon } = modes[item]
+                                        return (
+                                            <label
+                                                key={item}
+                                                className={`cursor-pointer ${item === 'mixed' ? 'col-span-2' : ''}`}
+                                            >
+                                                <input
+                                                    className="peer sr-only"
+                                                    type="radio"
+                                                    name="mode"
+                                                    value={item}
+                                                    checked={mode === item}
+                                                    onChange={() => setMode(item)}
+                                                    aria-label={label}
+                                                />
+                                                <span className="group flex h-full items-center gap-2 rounded-xl border border-border px-2 py-2.5 sm:gap-3 sm:px-3 transition-colors hover:bg-muted/50 peer-checked:border-primary/40 peer-checked:bg-primary/[0.06] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+                                                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/8 text-primary sm:size-9">
+                                                        <Icon className="size-4.5" aria-hidden="true" />
+                                                    </span>
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block text-sm font-bold text-heading">
+                                                            {label}
+                                                        </span>
+                                                        <span className="mt-0.5 hidden text-xs leading-relaxed text-text-muted sm:block">
+                                                            {description}
+                                                        </span>
+                                                    </span>
+                                                    {mode === item && (
+                                                        <Check
+                                                            className="size-4 shrink-0 text-primary"
+                                                            aria-hidden="true"
+                                                        />
+                                                    )}
+                                                </span>
+                                            </label>
+                                        )
+                                    })}
+                                </div>
+                            </fieldset>
+                            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                                <p className="text-sm text-text-muted">{count} câu mỗi lượt</p>
+                                <button type="button" onClick={start} disabled={!ready} className={buttonPrimary}>
+                                    Bắt đầu làm bài <ArrowRight className="size-4" aria-hidden="true" />
+                                </button>
+                            </div>
+                        </section>
+
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                            <section className="study-panel border-primary/20 bg-primary/[0.045] p-5">
+                                <Clock3 className="mb-3 size-5 text-primary" aria-hidden="true" />
+                                <h2 className="text-lg font-bold text-heading">Thi thử JLPT rút gọn</h2>
+                                <p className="mt-1.5 text-sm font-semibold text-body-text">
+                                    {bank.length} câu trong 15 phút
+                                </p>
+                                <p className="mt-2 text-sm leading-relaxed text-text-muted">
+                                    Xem kết quả theo kỹ năng sau khi nộp bài.
                                 </p>
                                 <button
+                                    type="button"
                                     disabled={!ready}
-                                    className={buttonPrimary}
+                                    className={`${buttonSecondary} mt-4`}
                                     onClick={(event) =>
                                         special(true, performance.timeOrigin + event.timeStamp + 15 * 60 * 1000)
                                     }
@@ -187,76 +240,49 @@ export default function ExercisePractice({ owner, initialLevel }: { owner: strin
                                     Bắt đầu thi thử
                                 </button>
                             </section>
-                            <section className="rounded-xl bg-amber-50 p-4">
-                                <h2 className="font-bold">Sổ câu sai · {missed.length} câu</h2>
-                                <p className="my-2 text-xs">{status}</p>
+                            <section className="study-panel p-5">
+                                <div className="mb-3 flex items-center gap-2">
+                                    <NotebookPen className="size-5 text-rose-500" aria-hidden="true" />
+                                    <h2 className="flex-1 text-lg font-bold text-heading">Sổ câu sai</h2>
+                                    {ready && (
+                                        <span className="rounded-full bg-sakura/12 px-2.5 py-1 text-xs font-semibold">
+                                            {missed.length} câu
+                                        </span>
+                                    )}
+                                </div>
                                 {missed.length > 0 ? (
-                                    <>
+                                    <div className="space-y-3">
                                         <select
                                             aria-label="Chủ đề ôn"
-                                            className="mb-2 block max-w-full rounded border bg-white p-2"
+                                            className="study-field block w-full"
                                             value={topic}
-                                            onChange={(e) => setTopic(e.target.value)}
+                                            onChange={(event) => setTopic(event.target.value)}
                                         >
                                             <option value="">Tất cả chủ đề</option>
-                                            {Array.from(new Set(missed.map((q) => q.topic))).map((t) => (
-                                                <option key={t}>{t}</option>
-                                            ))}
+                                            {Array.from(new Set(missed.map((question) => question.topic))).map(
+                                                (name) => (
+                                                    <option key={name}>{name}</option>
+                                                ),
+                                            )}
                                         </select>
                                         <button
+                                            type="button"
                                             disabled={!selected.length}
                                             className={buttonSecondary}
                                             onClick={() => special(false)}
                                         >
                                             Ôn {selected.length} câu
                                         </button>
-                                    </>
+                                    </div>
                                 ) : (
-                                    <p>Câu trả lời sai sẽ được giữ lại đến khi bạn làm đúng.</p>
+                                    <p className="text-sm leading-relaxed text-text-muted">
+                                        Các câu trả lời sai sẽ xuất hiện ở đây để bạn ôn lại.
+                                    </p>
                                 )}
+                                <p role="status" className="mt-3 text-xs text-text-muted">
+                                    {status}
+                                </p>
                             </section>
-                        </div>
-                        <fieldset className="mt-6">
-                            <legend className="mb-3 text-sm font-semibold text-slate-800">Dạng bài</legend>
-                            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                                {practiceModes.map((item) => {
-                                    const { label, description, icon: Icon } = modes[item]
-                                    return (
-                                        <label key={item} className="cursor-pointer">
-                                            <input
-                                                className="peer sr-only"
-                                                type="radio"
-                                                name="mode"
-                                                value={item}
-                                                checked={mode === item}
-                                                onChange={() => setMode(item)}
-                                                aria-label={label}
-                                            />
-                                            <span className="flex h-full items-center gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-indigo-200 peer-checked:border-indigo-400 peer-checked:bg-indigo-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-600">
-                                                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-700">
-                                                    <Icon className="size-5" aria-hidden="true" />
-                                                </span>
-                                                <span>
-                                                    <span className="block text-sm font-semibold text-slate-900">
-                                                        {label}
-                                                    </span>
-                                                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-600">
-                                                        {description}
-                                                    </span>
-                                                </span>
-                                            </span>
-                                        </label>
-                                    )
-                                })}
-                            </div>
-                        </fieldset>
-                        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-                            <p className="text-sm text-slate-600">
-                                {level} · {count} câu mỗi lượt
-                            </p>
-                            <button type="button" onClick={start} disabled={!ready} className={buttonPrimary}>
-                                Bắt đầu làm bài <ArrowRight className="size-4" aria-hidden="true" />
-                            </button>
                         </div>
                     </div>
                 </>
@@ -314,8 +340,8 @@ function QuizSession({
                 <ArrowLeft className="size-4" aria-hidden="true" /> Chọn bài tập
             </button>
             {current ? (
-                <div className="overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
-                    <header className="border-b border-indigo-100 bg-indigo-50 px-4 py-4 sm:px-7">
+                <div className="study-panel overflow-hidden">
+                    <header className="border-b border-border bg-primary/5 px-4 py-4 sm:px-7">
                         <div className="flex items-center justify-between gap-2 text-sm font-semibold text-indigo-900">
                             <span>
                                 {level} ·{' '}
@@ -331,7 +357,7 @@ function QuizSession({
                         </div>
                         <progress
                             aria-label="Tiến độ làm bài"
-                            className="mt-3 block h-2 w-full overflow-hidden rounded-full appearance-none [&::-webkit-progress-bar]:bg-indigo-100 [&::-webkit-progress-value]:bg-indigo-600 [&::-moz-progress-bar]:bg-indigo-600"
+                            className="study-meter mt-3"
                             value={results.length}
                             max={total}
                         />
@@ -426,14 +452,14 @@ function QuestionCard({
             <h1
                 ref={heading}
                 tabIndex={-1}
-                className="text-xl font-bold text-slate-900 focus:outline-none sm:text-2xl"
+                className="text-xl font-bold text-heading focus:outline-none sm:text-2xl"
             >
                 {instruction}
             </h1>
             {exercise.kind === 'reading' && (
                 <div
                     lang="ja"
-                    className="mt-4 whitespace-pre-line rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-base leading-loose text-slate-800 sm:text-lg"
+                    className="mt-4 whitespace-pre-line rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-base leading-loose text-body-text sm:text-lg"
                 >
                     {exercise.passage}
                 </div>
@@ -458,7 +484,7 @@ function QuestionCard({
                     {(result || audioError) && (
                         <details className="mt-3 text-sm text-indigo-900">
                             <summary className="cursor-pointer font-semibold">Xem lời thoại</summary>
-                            <p lang="ja" className="mt-2 text-base leading-loose text-slate-800">
+                            <p lang="ja" className="mt-2 text-base leading-loose text-body-text">
                                 {exercise.audio}
                             </p>
                         </details>
@@ -467,7 +493,7 @@ function QuestionCard({
             )}
             <p
                 lang={exercise.kind === 'fill' || exercise.kind === 'translation' ? 'ja' : undefined}
-                className="mt-4 whitespace-pre-line text-lg leading-relaxed text-slate-900"
+                className="mt-4 whitespace-pre-line text-lg leading-relaxed text-heading"
             >
                 {exercise.prompt}
             </p>
@@ -497,7 +523,7 @@ function QuestionCard({
                                 >
                                     <span
                                         aria-hidden="true"
-                                        className="grid size-7 shrink-0 place-items-center rounded-md bg-slate-100 text-xs font-bold text-slate-600"
+                                        className="grid size-7 shrink-0 place-items-center rounded-md bg-slate-100 text-xs font-bold text-text-muted"
                                     >
                                         {'ABCD'[index]}
                                     </span>
@@ -511,7 +537,7 @@ function QuestionCard({
 
             {exercise.kind === 'fill' && (
                 <div className="mt-4">
-                    <label htmlFor="fill-answer" className="text-sm font-semibold text-slate-800">
+                    <label htmlFor="fill-answer" className="text-sm font-semibold text-body-text">
                         Đáp án tiếng Nhật
                     </label>
                     <input
@@ -525,7 +551,7 @@ function QuestionCard({
                         onChange={(event) => setInput(event.target.value)}
                         className="mt-2 block min-h-12 w-full rounded-xl border border-slate-300 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-indigo-600"
                     />
-                    <p id="fill-hint" className="mt-2 text-sm text-slate-600">
+                    <p id="fill-hint" className="mt-2 text-sm text-text-muted">
                         {exercise.hint}
                     </p>
                 </div>
@@ -536,7 +562,7 @@ function QuestionCard({
                     <fieldset className="flex min-h-14 flex-wrap items-center gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/60 p-2">
                         <legend className="sr-only">Câu đang xếp</legend>
                         {tokens.length === 0 && (
-                            <span className="px-1 text-sm text-slate-600">
+                            <span className="px-1 text-sm text-text-muted">
                                 Chạm vào các cụm bên dưới để ghép câu.
                             </span>
                         )}
@@ -562,7 +588,7 @@ function QuestionCard({
                                 lang="ja"
                                 disabled={tokens.includes(index)}
                                 onClick={() => setTokens([...tokens, index])}
-                                className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 text-slate-900 hover:border-indigo-400 disabled:bg-slate-100 disabled:text-slate-500"
+                                className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 text-heading hover:border-indigo-400 disabled:bg-slate-100 disabled:text-slate-500"
                             >
                                 {token}
                             </button>
@@ -624,7 +650,7 @@ function SessionResult({
     }, [])
 
     return (
-        <div className="overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
+        <div className="study-panel overflow-hidden">
             <div className="bg-indigo-50 px-5 py-8 text-center">
                 <CircleCheck className="mx-auto size-10 text-indigo-600" aria-hidden="true" />
                 <h1
@@ -651,12 +677,12 @@ function SessionResult({
                 </div>
                 {mistakes.length > 0 && (
                     <>
-                        <h2 className="text-base font-bold text-slate-900">Câu cần ôn</h2>
+                        <h2 className="text-base font-bold text-heading">Câu cần ôn</h2>
                         <ul className="mt-3 space-y-2">
                             {mistakes.map(({ exercise, answer }) => (
                                 <li key={exercise.id}>
                                     <details className="rounded-xl border border-slate-200 p-3 text-sm">
-                                        <summary className="cursor-pointer font-semibold text-slate-800">
+                                        <summary className="cursor-pointer font-semibold text-body-text">
                                             {modes[exercise.kind].label} · {exercise.topic}
                                         </summary>
                                         <div className="mt-2 space-y-1.5 leading-relaxed text-slate-700">

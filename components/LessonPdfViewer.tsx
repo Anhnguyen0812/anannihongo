@@ -7,13 +7,10 @@ import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Minus, Plus } from 'l
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import pdfPackage from 'pdfjs-dist/package.json'
-import 'pdfjs-dist/web/pdf_viewer.css'
+import './lesson-pdf.css'
 
 type Props = { owner: string; lessonId: number; title: string; driveId: string }
-const toolButton =
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-35 disabled:hover:bg-transparent'
-const cornerControls =
-    'absolute top-2 z-20 flex items-center rounded-xl border border-slate-200 bg-white/95 p-0.5 text-sm shadow-sm'
+const toolButton = 'study-icon-button size-8 min-h-8 @min-[380px]:size-9 @min-[380px]:min-h-9'
 const maxDefaultPageWidth = 856
 const comfortablePageWidth = 560
 const pageGutters = 24
@@ -106,7 +103,7 @@ export default function LessonPdfViewer({ owner, lessonId, title, driveId }: Pro
                 'pagesinit',
                 () => {
                     const availableWidth = Math.max(1, container.clientWidth - pageGutters)
-                    const preferredWidth = Math.max(comfortablePageWidth, container.clientWidth * 0.56)
+                    const preferredWidth = Math.max(comfortablePageWidth, container.clientWidth * 0.72)
                     viewer.currentScale = Math.min(preferredWidth, maxDefaultPageWidth, availableWidth) / pageWidth
                 },
                 { signal: lifetime.signal },
@@ -133,111 +130,121 @@ export default function LessonPdfViewer({ owner, lessonId, title, driveId }: Pro
 
     return (
         <section
-            className="@container relative isolate h-full min-h-0 bg-slate-100"
+            className="@container relative isolate h-full min-h-0 bg-muted"
             aria-label={`Tài liệu PDF: ${title}`}
         >
-            {!showDrive && (
-                <div
-                    className={`${cornerControls} left-2 gap-0.5 text-slate-700`}
-                    role="group"
-                    aria-label="Điều khiển PDF"
+            <div className="absolute inset-x-0 top-0 z-20 flex h-13 items-center justify-between gap-1 border-b border-border bg-card px-2 @min-[480px]:px-3">
+                {!showDrive ? (
+                    <div
+                        className="flex min-w-0 items-center gap-0.5 text-body-text"
+                        role="group"
+                        aria-label="Điều khiển PDF"
+                    >
+                        <button
+                            type="button"
+                            className={toolButton}
+                            disabled={!ready || failed || page <= 1}
+                            aria-label="Trang trước"
+                            onClick={() => viewerRef.current?.previousPage()}
+                        >
+                            <ChevronLeft className="size-4" aria-hidden="true" />
+                        </button>
+                        <input
+                            key={page}
+                            aria-label="Số trang"
+                            inputMode="numeric"
+                            disabled={!ready}
+                            defaultValue={page}
+                            onFocus={(e) => e.target.select()}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur()
+                            }}
+                            onBlur={(e) => {
+                                const n = Number(e.target.value)
+                                if (viewerRef.current && Number.isInteger(n) && n >= 1 && n <= total)
+                                    viewerRef.current.currentPageNumber = n
+                                e.target.value = String(viewerRef.current?.currentPageNumber || page)
+                            }}
+                            className="study-field min-h-8 w-8 px-0.5 py-1 text-center tabular-nums @min-[380px]:w-9"
+                        />
+                        <span aria-live="polite" className="shrink-0 text-xs tabular-nums">
+                            {' '}
+                            / {total || '—'}
+                        </span>
+                        <button
+                            type="button"
+                            className={toolButton}
+                            disabled={!ready || failed || page >= total}
+                            aria-label="Trang sau"
+                            onClick={() => viewerRef.current?.nextPage()}
+                        >
+                            <ChevronRight className="size-4" aria-hidden="true" />
+                        </button>
+                        <span className="mx-1 hidden h-5 border-l border-border @min-[335px]:block" aria-hidden="true" />
+                        <button
+                            type="button"
+                            className={toolButton}
+                            disabled={!ready || failed}
+                            aria-label="Thu nhỏ"
+                            onClick={() => viewerRef.current?.decreaseScale()}
+                        >
+                            <Minus className="size-4" aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            className={toolButton}
+                            disabled={!ready || failed}
+                            aria-label="Phóng to"
+                            onClick={() => viewerRef.current?.increaseScale()}
+                        >
+                            <Plus className="size-4" aria-hidden="true" />
+                        </button>
+                        <PdfNotes
+                            owner={owner}
+                            lessonId={lessonId}
+                            page={page}
+                            total={total}
+                            ready={ready && !failed}
+                            pages={pagesRef}
+                            viewer={viewerRef}
+                        />
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        className="study-action-secondary min-h-9 px-2.5"
+                        onClick={() => setShowDrive(false)}
+                    >
+                        Quay lại trình đọc
+                    </button>
+                )}
+                <a
+                    href={`${driveUrl}/view`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Mở trong Drive"
+                    className="study-action-secondary min-h-8 px-1.5 text-primary @min-[380px]:min-h-9 @min-[460px]:px-3"
                 >
-                    <button
-                        type="button"
-                        className={toolButton}
-                        disabled={!ready || failed || page <= 1}
-                        aria-label="Trang trước"
-                        onClick={() => viewerRef.current?.previousPage()}
-                    >
-                        <ChevronLeft className="size-4" aria-hidden="true" />
-                    </button>
-                    <input
-                        key={page}
-                        aria-label="Số trang"
-                        inputMode="numeric"
-                        disabled={!ready}
-                        defaultValue={page}
-                        onFocus={(e) => e.target.select()}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') e.currentTarget.blur()
-                        }}
-                        onBlur={(e) => {
-                            const n = Number(e.target.value)
-                            if (viewerRef.current && Number.isInteger(n) && n >= 1 && n <= total)
-                                viewerRef.current.currentPageNumber = n
-                            e.target.value = String(viewerRef.current?.currentPageNumber || page)
-                        }}
-                        className="w-8 rounded bg-slate-100 py-1 text-center text-xs tabular-nums"
-                    />
-                    <span aria-live="polite" className="text-xs">
-                        {' '}
-                        / {total || '—'}
-                    </span>
-                    <button
-                        type="button"
-                        className={toolButton}
-                        disabled={!ready || failed || page >= total}
-                        aria-label="Trang sau"
-                        onClick={() => viewerRef.current?.nextPage()}
-                    >
-                        <ChevronRight className="size-4" aria-hidden="true" />
-                    </button>
-                    <span className="mx-1 h-5 border-l border-slate-200" aria-hidden="true" />
-                    <button
-                        type="button"
-                        className={toolButton}
-                        disabled={!ready || failed}
-                        aria-label="Thu nhỏ"
-                        onClick={() => viewerRef.current?.decreaseScale()}
-                    >
-                        <Minus className="size-4" aria-hidden="true" />
-                    </button>
-                    <button
-                        type="button"
-                        className={toolButton}
-                        disabled={!ready || failed}
-                        aria-label="Phóng to"
-                        onClick={() => viewerRef.current?.increaseScale()}
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                    </button>
-                    <PdfNotes
-                        owner={owner}
-                        lessonId={lessonId}
-                        page={page}
-                        total={total}
-                        ready={ready && !failed}
-                        pages={pagesRef}
-                        viewer={viewerRef}
-                    />
-                </div>
-            )}
-            <a
-                href={`${driveUrl}/view`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Mở trong Drive"
-                className={`${cornerControls} right-1 min-h-[38px] justify-center gap-1.5 px-2 font-semibold text-indigo-700 hover:bg-indigo-50 @min-[430px]:px-3`}
-            >
-                <ExternalLink className="size-4" aria-hidden="true" />
-                <span className="hidden @min-[430px]:inline">Mở trong Drive</span>
-            </a>
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    <span className="hidden @min-[460px]:inline">Mở trong Drive</span>
+                </a>
+            </div>
 
             <div
                 ref={containerRef}
-                className="absolute inset-x-0 bottom-0 top-12 overflow-auto"
+                className="absolute inset-x-0 bottom-0 top-13 overflow-auto"
                 hidden={showDrive || failed}
                 tabIndex={0}
                 aria-label="Nội dung PDF"
             >
-                <div ref={pagesRef} className="pdfViewer select-text" />
+                <div ref={pagesRef} className="pdfViewer select-text pt-3" />
             </div>
-            {!ready && !failed && (
+            {!ready && !failed && !showDrive && (
                 <div
                     role="status"
                     className="pointer-events-none absolute inset-0 grid place-items-center text-slate-700"
                 >
-                    <div className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm shadow-sm">
+                    <div className="flex items-center gap-2 study-panel rounded-full px-4 py-2 text-sm">
                         <Loader2 className="size-4 animate-spin text-indigo-600" aria-hidden="true" /> Đang tải
                         PDF…
                     </div>
@@ -261,7 +268,7 @@ export default function LessonPdfViewer({ owner, lessonId, title, driveId }: Pro
                 <iframe
                     title={`Bản xem trước của ${title}`}
                     src={`${driveUrl}/preview`}
-                    className="absolute inset-0 size-full"
+                    className="absolute inset-x-0 top-13 h-[calc(100%-3.25rem)] w-full"
                     allowFullScreen
                 />
             )}

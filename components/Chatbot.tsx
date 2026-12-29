@@ -213,9 +213,9 @@ export default function Chatbot({ screenContext, inLesson }: ChatbotProps) {
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setIsOpen(true)}
                         aria-label="Mở trợ lý AnAn"
-                        className={`fixed ${inLesson ? 'bottom-24 right-4 lg:bottom-6 lg:right-6' : 'bottom-6 right-6'} z-50 h-14 w-14 rounded-2xl bg-white text-zinc-600 shadow-lg border border-zinc-200 hover:shadow-xl transition-all flex items-center justify-center`}
+                        className={inLesson ? "study-icon-button" : "fixed bottom-6 right-6 z-50 grid size-14 place-items-center rounded-2xl border border-border bg-card text-primary shadow-lg transition-shadow hover:shadow-xl"}
                     >
-                        <MessageCircle className="h-6 w-6" />
+                        <MessageCircle className={inLesson ? "size-5" : "size-6"} aria-hidden="true" />
                     </motion.button>
                 )}
             </AnimatePresence>
@@ -233,7 +233,7 @@ export default function Chatbot({ screenContext, inLesson }: ChatbotProps) {
                         }}
                         exit={{ opacity: 0, y: 20, scale: 0.95 }}
                         transition={{ duration: 0.2 }}
-                        className="fixed bottom-6 right-6 z-50 w-[400px] max-w-[calc(100vw-48px)] max-h-[85vh] bg-white rounded-2xl shadow-xl border border-zinc-200 overflow-hidden flex flex-col"
+                        className={`study-panel fixed right-3 z-50 flex w-[400px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] flex-col overflow-hidden shadow-xl ${inLesson ? "top-16" : "bottom-6"}`}
                     >
                         {/* Header */}
                         <div className="px-4 py-3 flex items-center justify-between shrink-0 border-b border-zinc-100">

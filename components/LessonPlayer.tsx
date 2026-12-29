@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check, ChevronRight, ChevronLeft, FileText, Video, Menu, X, CheckCircle2, ChevronDown, Folder, Home, BookOpen, GraduationCap, User, Keyboard } from 'lucide-react'
+import { Check, ChevronRight, ChevronLeft, FileText, Video, Menu, X, CheckCircle2, ChevronDown, Folder, Home, BookOpen, GraduationCap, User, Keyboard, Search, PanelRight } from 'lucide-react'
 import { completeLesson, uncompleteLesson } from '@/app/learn/actions'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -11,7 +11,6 @@ import type { PlayerLesson, Course, OrganizedLessons, FolderNode } from '@/types
 import { flattenLessons, sortedFolders } from '@/lib/lessonTree'
 import { preloadModule } from 'react-dom'
 import pdfPackage from 'pdfjs-dist/package.json'
-import { ChatbotSkeleton } from '@/components/skeletons'
 import {mediaKind} from '@/lib/media'
 import {createClient} from '@/utils/supabase/client'
 import LessonAudio, {YoutubeResume} from './LessonAudio'
@@ -20,7 +19,6 @@ import { getPdfDriveId } from '@/lib/lessonPdf'
 
 // Lazy load heavy Chatbot component
 const Chatbot = dynamic(() => import('@/components/Chatbot'), {
-    loading: () => <ChatbotSkeleton />,
     ssr: false,
 })
 const LessonPdfViewer = dynamic(() => import('@/components/LessonPdfViewer'), {
@@ -110,7 +108,7 @@ const FolderItem = ({
                                         className={`
                       block py-2 pr-2 rounded-lg transition-all text-sm border-l-4
                       ${lesson.id === currentLessonId
-                                                ? 'bg-stone-200/80 dark:bg-zinc-800/80 text-primary font-semibold border-primary shadow-sm'
+                                                ? 'bg-primary/8 text-primary font-semibold border-primary'
                                                 : 'border-transparent text-muted-foreground hover:bg-primary/5 hover:text-foreground'
                                             }
                     `}
@@ -384,7 +382,7 @@ function LessonWorkspace({
     return (
         <div className="h-dvh flex flex-col bg-background overflow-hidden">
             {/* Header */}
-            <header className="h-16 bg-white border-b border-border/50 shadow-sm flex items-center justify-between px-4 md:px-6 z-50 shrink-0">
+            <header className="h-14 bg-card border-b border-border flex items-center justify-between gap-2 px-3 sm:px-5 z-50 shrink-0">
                 {/* Left: Logo & Breadcrumb */}
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                     <Link prefetch={false} href="/" className="flex items-center gap-2 shrink-0 group">
@@ -434,7 +432,7 @@ function LessonWorkspace({
                 </div>
 
                 {/* Right: Actions */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
                     {/* Progress Badge (Mobile) */}
                     <div className="lg:hidden flex items-center gap-1.5 px-2 py-1 bg-primary/10 rounded-full">
                         <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
@@ -451,6 +449,10 @@ function LessonWorkspace({
                         <span className="hidden xl:inline">Hồ sơ</span>
                     </Link>
 
+                    <Chatbot
+                        inLesson
+                        screenContext={`Khóa: ${course?.title?.slice(0, 30)}. Bài: ${currentLesson.title?.slice(0, 50)}. Link: https://drive.google.com/file/d/${currentLesson.drive_file_id}/view`}
+                    />
                     <ReportButton key={currentLesson.id} lessonId={currentLesson.id} />
                     {/* Sidebar Toggle */}
                     <button
@@ -458,7 +460,7 @@ function LessonWorkspace({
                         aria-controls="lesson-list"
                         aria-expanded={sidebarOpen}
                         onClick={() => setSidebarOpen(!sidebarOpen)}
-                        className="p-2 hover:bg-primary/10 rounded-lg transition-colors lg:hidden"
+                        className="study-icon-button lg:hidden"
                     >
                         {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                     </button>
@@ -469,15 +471,15 @@ function LessonWorkspace({
             {isYouTubeVideo && <YoutubeResume key={currentLesson.id} owner={owner} lessonId={currentLesson.id} frame={youtubeIframeRef}/>}
             <div className="relative flex-1 flex overflow-hidden">
                 {/* Main Content (Player) */}
-                <main className="flex-1 overflow-y-auto bg-black/5 relative">
-                    <div className="container mx-auto px-2 py-2 max-w-[1600px] h-full flex flex-col">
+                <main className="min-w-0 flex-1 overflow-y-auto bg-muted/60 relative">
+                    <div className="mx-auto flex h-full w-full max-w-[1600px] flex-col gap-2 p-2 sm:p-3">
 
                         {/* Video Player Container */}
                         <div className="flex-1 flex flex-col justify-center min-h-0">
                             {mediaKind(currentLesson)==='MP3' && currentLesson.drive_file_id ? (
                                 <LessonAudio key={currentLesson.id} owner={owner} lessonId={currentLesson.id} title={currentLesson.title} driveId={currentLesson.drive_file_id}/>
                             ) : pdfDriveId ? (
-                                <div ref={playerContainerRef} className="h-full min-h-0 w-full overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-border/50">
+                                <div ref={playerContainerRef} className="study-panel h-full min-h-0 w-full overflow-hidden">
                                     <LessonPdfViewer owner={owner} key={currentLesson.id} lessonId={currentLesson.id} title={currentLesson.title} driveId={pdfDriveId} />
                                 </div>
                             ) : (
@@ -563,7 +565,7 @@ function LessonWorkspace({
                         </div>
 
                         {/* Compact Lesson Info & Controls */}
-                        <div className="mt-1.5 shrink-0 rounded-xl border border-border/50 bg-white px-2.5 py-1.5 shadow-sm sm:px-3">
+                        <div className="study-panel shrink-0 rounded-xl px-3 py-2 sm:px-4">
                             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5">
 
                                 <h1 className="col-span-2 min-w-0 truncate text-sm leading-5 font-bold text-heading sm:col-span-1" title={currentLesson.title}>
@@ -591,8 +593,8 @@ function LessonWorkspace({
                                         prefetch={false}
                                         href={prevLesson ? `/learn/${course.id}/${prevLesson.id}` : '#'}
                                         scroll={false}
-                                        className={`btn-secondary h-8 gap-1 px-1.5 py-0 text-xs sm:px-2 ${!prevLesson && 'opacity-50 pointer-events-none'}`}
-                                        title="Bài trước"
+                                        className={`study-action-secondary min-h-9 gap-1 px-2 py-0 text-xs sm:px-3 ${!prevLesson && 'opacity-50 pointer-events-none'}`}
+                                        title="Bài trước" aria-disabled={!prevLesson} tabIndex={prevLesson ? undefined : -1}
                                     >
                                         <ChevronLeft className="h-4 w-4" />
                                         <span className="hidden sm:inline">Trước</span>
@@ -602,7 +604,7 @@ function LessonWorkspace({
                                         <button
                                             onClick={handleUncomplete}
                                             disabled={isCompleting}
-                                            className="btn-secondary h-8 gap-1 border-green-200 bg-green-50 px-2 py-0 text-xs text-green-700 hover:bg-green-100 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400"
+                                            className="study-action-secondary min-h-9 gap-1 border-green-200 bg-green-50 px-2 py-0 text-xs text-green-700 hover:bg-green-100 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400"
                                         >
                                             <CheckCircle2 className="h-4 w-4" />
                                             <span className="font-medium">Đã xong</span>
@@ -611,7 +613,7 @@ function LessonWorkspace({
                                         <button
                                             onClick={handleComplete}
                                             disabled={isCompleting}
-                                            className="btn-primary h-8 gap-1 px-2 py-0 text-xs"
+                                            className="study-action-secondary min-h-9 gap-1 px-2 py-0 text-xs"
                                         >
                                             <Check className="h-4 w-4" />
                                             <span>{isCompleting ? '...' : 'Hoàn thành'}</span>
@@ -622,8 +624,8 @@ function LessonWorkspace({
                                         prefetch={false}
                                         href={nextLesson ? `/learn/${course.id}/${nextLesson.id}` : '#'}
                                         scroll={false}
-                                        className={`btn-primary h-8 gap-1 px-1.5 py-0 text-xs sm:px-2 ${!nextLesson && 'opacity-50 pointer-events-none'}`}
-                                        title="Bài tiếp theo"
+                                        className={`study-action min-h-9 gap-1 px-2 py-0 text-xs sm:px-3 ${!nextLesson && 'opacity-50 pointer-events-none'}`}
+                                        title="Bài tiếp theo" aria-disabled={!nextLesson} tabIndex={nextLesson ? undefined : -1}
                                     >
                                         <span className="hidden sm:inline">Tiếp</span>
                                         <ChevronRight className="h-4 w-4" />
@@ -635,36 +637,43 @@ function LessonWorkspace({
                     </div>
                 </main>
 
+                {sidebarOpen && <div aria-hidden="true" className="absolute inset-0 z-30 bg-zinc-950/20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
                 {/* Sidebar (Lesson List) */}
                 <aside
                     id="lesson-list"
                     onClick={event => {
                         if (event.target instanceof Element && event.target.closest('a')) setSidebarOpen(false)
                     }}
-                    className={`${sidebarOpen ? 'flex' : 'hidden'} absolute right-0 z-40 h-full w-80 max-w-full shrink-0 flex-col border-l border-border/50 bg-white shadow-xl lg:relative lg:flex lg:shadow-md`}
+                    className={`${sidebarOpen ? 'flex' : 'hidden'} absolute right-0 z-40 h-full w-[min(21rem,92vw)] shrink-0 flex-col border-l border-border bg-card shadow-xl lg:relative lg:flex lg:shadow-none`}
                 >
-                    <div className="p-4 border-b border-border/50 flex items-center justify-between bg-white sticky top-0 z-10 h-14">
-                        <h2 className="font-bold text-base text-heading">Nội dung</h2>
+                    <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-4 pb-2">
+                        <h2 className="flex items-center gap-2 text-base font-bold text-heading"><PanelRight className="size-4 text-primary" aria-hidden="true" /> Mục lục</h2>
                         <span className="text-xs font-medium px-2.5 py-1 bg-primary/10 text-primary rounded-full">
                             {allLessons.length} bài
                         </span>
                     </div>
 
-                    <div className="space-y-2 border-b border-slate-100 p-3 text-sm">
-                        <input type="search" aria-label="Tìm bài học" placeholder="Tìm tên bài hoặc thư mục…" value={filter} onChange={e=>setFilter(e.target.value)} className="w-full rounded-lg border border-slate-200 p-2"/>
+                    <div className="space-y-2.5 border-b border-border px-4 pb-3 text-sm">
+                        <label className="relative block">
+                            <Search className="pointer-events-none absolute top-3 left-3 size-4 text-text-muted" aria-hidden="true" />
+                            <input type="search" aria-label="Tìm bài học" placeholder="Tìm bài hoặc thư mục…" value={filter}
+                                onChange={event => setFilter(event.target.value)} className="study-field w-full pl-9" />
+                        </label>
                         <div className="flex items-center justify-between gap-1">
-                            <select className="rounded-lg bg-slate-100 p-2" aria-label="Loại tài liệu" value={kind} onChange={e=>setKind(e.target.value)}>
+                            <select className="study-field min-h-8 py-1" aria-label="Loại tài liệu" value={kind} onChange={e=>setKind(e.target.value)}>
                                 <option value="">Tất cả</option>
                                 {['PDF','MP3','Video','Tài liệu','Ảnh'].map(k=><option key={k}>{k}</option>)}
                             </select>
-                            <label><input type="checkbox" checked={incomplete} onChange={e=>setIncomplete(e.target.checked)}/> Chưa hoàn thành</label>
+                            <label className="flex items-center gap-1.5 text-xs font-medium text-text-muted"><input type="checkbox" className="size-4 accent-primary" checked={incomplete} onChange={e=>setIncomplete(e.target.checked)}/> Chưa hoàn thành</label>
                         </div>
                     </div>
                     <div className="flex-1 overflow-y-auto p-3 pb-24 custom-scrollbar">
                         {filter || kind || incomplete ? <>
-                            <p className="mb-2 text-xs text-slate-500">{results.length} kết quả</p>
-                            {results.map(l=><Link key={l.id} scroll={false} prefetch={false} href={`/learn/${course.id}/${l.id}`} className="block rounded-lg p-2 text-sm hover:bg-indigo-50">
-                                <span className="block truncate text-xs text-indigo-600">{mediaKind(l)} · {l.section}</span>{l.title}
+                            <p role="status" className="mb-2 px-2 text-xs text-text-muted">{results.length} kết quả</p>
+                            {!results.length && <p className="px-2 py-2 text-sm text-text-muted">Thử từ khóa khác hoặc bỏ bớt bộ lọc.</p>}
+                            {results.map(l=><Link key={l.id} scroll={false} prefetch={false} href={`/learn/${course.id}/${l.id}`} aria-current={l.id === currentLesson.id ? 'page' : undefined}
+                                className="block rounded-lg px-3 py-2.5 text-sm font-medium text-heading hover:bg-primary/5 aria-[current=page]:bg-primary/8 aria-[current=page]:text-primary">
+                                <span className="block truncate text-xs font-normal text-text-muted">{mediaKind(l)} · {l.section}</span>{l.title}
                             </Link>)}
                         </> : sortedFolders(organizedLessons)
                             .map(([folderName, content]) => (
@@ -756,11 +765,6 @@ function LessonWorkspace({
                 )}
             </AnimatePresence>
 
-            {/* Chatbot with lesson context including video/file link */}
-            <Chatbot
-                inLesson
-                screenContext={`Khóa: ${course?.title?.slice(0, 30)}. Bài: ${currentLesson.title?.slice(0, 50)}. Link: https://drive.google.com/file/d/${currentLesson.drive_file_id}/view`}
-            />
         </div>
     )
 }

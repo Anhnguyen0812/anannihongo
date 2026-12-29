@@ -118,6 +118,7 @@
 
 :root {
   /* Radius - Soft, rounded corners */
+  color-scheme: light;
   --radius: 1rem;
 
   /* ========================================
@@ -224,6 +225,7 @@
  * Dark Mode Theme
  * ======================================== */
 .dark {
+  color-scheme: dark;
   /* Background - Deep blue-gray for dark mode */
   --background: 9 9 11;
   /* zinc-950 - #09090b */
@@ -849,4 +851,39 @@
     @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/40 transition-colors;
   }
 }
-::highlight(anan) { background-color: rgb(255 210 35 / 55%); }
+:where(.pdfViewer) ::highlight(anan) { background-color: rgb(255 210 35 / 55%); }
+
+@layer components {
+  .study-panel {
+    @apply min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-sm;
+  }
+
+  .study-field {
+    @apply min-h-10 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-text-muted;
+    @apply focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60;
+  }
+
+  .study-action, .study-action-secondary, .study-icon-button {
+    @apply inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors;
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .study-action {
+    @apply bg-primary px-4 py-2 text-primary-foreground hover:bg-indigo-deep hover:text-white;
+  }
+
+  .study-action-secondary {
+    @apply border border-border bg-card px-4 py-2 text-foreground hover:border-primary/35 hover:bg-primary/5 hover:text-primary;
+  }
+
+  .study-icon-button {
+    @apply size-10 text-body-text hover:bg-primary/8 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary;
+  }
+
+  .study-meter {
+    @apply block h-1.5 w-full overflow-hidden rounded-full bg-primary/10;
+  }
+  .study-meter::-webkit-progress-bar { background: transparent; }
+  .study-meter::-webkit-progress-value { background: rgb(var(--primary)); border-radius: 999px; }
+  .study-meter::-moz-progress-bar { background: rgb(var(--primary)); border-radius: 999px; }
+}

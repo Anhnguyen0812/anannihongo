@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { Headphones, Repeat2 } from 'lucide-react'
 import { blankReading } from '@/lib/study'
 import { useStudy } from '@/hooks/useStudy'
 
@@ -86,9 +87,18 @@ export default function LessonAudio({
             />
         )
     return (
-        <section className="mx-auto max-h-full w-full max-w-xl space-y-5 overflow-auto rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold tracking-wide text-indigo-700">LUYỆN NGHE · MP3</p>
-            <h2 className="font-bold">{title}</h2>
+        <section className="study-panel mx-auto max-h-full w-full max-w-xl space-y-4 overflow-auto p-4 sm:p-6">
+            <header className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary">
+                    <Headphones className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                    <p className="text-xs font-semibold text-text-muted">Luyện nghe MP3</p>
+                    <h2 className="mt-1 wrap-break-word text-base font-bold leading-snug text-heading sm:text-lg">
+                        {title}
+                    </h2>
+                </div>
+            </header>
             <audio
                 className="w-full"
                 ref={audio}
@@ -110,34 +120,49 @@ export default function LessonAudio({
                     if (restored.current) update((prev) => ({ ...prev, seconds }))
                 }}
             />
-            <div className="flex flex-wrap gap-2 text-sm [&>*]:rounded-lg [&>*]:bg-indigo-50 [&>*]:px-3 [&>*]:py-2">
-                <button
-                    onClick={() => {
-                        setA(audio.current?.currentTime ?? 0)
-                        setB(null)
-                    }}
-                >
-                    A · {a.toFixed(1)}s
-                </button>
-                <button
-                    onClick={() => {
-                        const t = audio.current?.currentTime ?? 0
-                        if (t > a + 0.2) setB(t)
-                    }}
-                >
-                    B · {b?.toFixed(1) ?? 'Chọn điểm cuối'}
-                </button>
-                {b !== null && (
+            <div className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-heading">
+                    <Repeat2 className="size-4 text-primary" aria-hidden="true" /> Lặp đoạn A–B
+                </h3>
+                <div className="flex flex-wrap gap-2">
                     <button
+                        type="button"
+                        className="study-action-secondary min-h-9 px-2.5 text-xs"
                         onClick={() => {
-                            setA(0)
+                            setA(audio.current?.currentTime ?? 0)
                             setB(null)
                         }}
                     >
-                        Tắt lặp
+                        A · {a.toFixed(1)}s
                     </button>
-                )}
+                    <button
+                        type="button"
+                        className="study-action-secondary min-h-9 px-2.5 text-xs"
+                        onClick={() => {
+                            const t = audio.current?.currentTime ?? 0
+                            if (t > a + 0.2) setB(t)
+                        }}
+                    >
+                        B · {b?.toFixed(1) ?? 'Chọn điểm cuối'}
+                    </button>
+                    {b !== null && (
+                        <button
+                            type="button"
+                            className="study-action-secondary min-h-9 px-2.5 text-xs"
+                            onClick={() => {
+                                setA(0)
+                                setB(null)
+                            }}
+                        >
+                            Tắt lặp
+                        </button>
+                    )}
+                </div>
+            </div>
+            <label className="flex items-center justify-between gap-2 text-sm font-semibold text-heading">
+                Tốc độ phát
                 <select
+                    className="study-field min-h-9 py-1"
                     aria-label="Tốc độ phát"
                     defaultValue={1}
                     onChange={(e) => {
@@ -150,16 +175,16 @@ export default function LessonAudio({
                         </option>
                     ))}
                 </select>
-            </div>
+            </label>
             {transcript && (
-                <details>
-                    <summary>Lời thoại</summary>
-                    <p className="whitespace-pre-wrap leading-loose" lang="ja">
+                <details className="rounded-lg border border-border p-3">
+                    <summary className="cursor-pointer text-sm font-semibold text-primary">Lời thoại</summary>
+                    <p className="mt-2 whitespace-pre-wrap leading-loose text-body-text" lang="ja">
                         {transcript}
                     </p>
                 </details>
             )}
-            <p className="text-xs text-slate-500">{status}</p>
+            <p className="text-xs text-text-muted">{status}</p>
         </section>
     )
 }

@@ -56,9 +56,10 @@ export default async function LearnDashboard() {
             </div>
 
             {/* Courses Grid */}
-            <div className="zen-container py-12 md:py-16">
+            <div className="zen-container py-6 sm:py-9">
                 <Today owner={user.id} due={due} recent={last?.lessons?{title:last.lessons.title,href:`/learn/${last.lessons.course_id}/${last.lesson_id}`}:null}/>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <h2 className="mb-4 text-xl font-bold text-heading">Danh sách khóa học</h2>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                     {courses.map((course) => (
                         <Link
                             prefetch={false}
