@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_JP } from "next/font/google";
 import "./globals.css";
 import ClientProviders from "@/components/ClientProviders";
+import { CompactDeveloperCredit } from "@/components/DeveloperCredit";
 
 const notoSansJP = Noto_Sans_JP({
   variable: "--font-noto-sans-jp",
@@ -35,9 +36,7 @@ export default function RootLayout({
         <ClientProviders>
           {children}
         </ClientProviders>
-        <footer className="border-t border-border bg-background px-4 py-3 text-center text-xs text-text-muted">
-          <span lang="en">App dev by <strong className="font-semibold text-primary">anhngp</strong></span>
-        </footer>
+        <CompactDeveloperCredit />
       </body>
     </html>
   );

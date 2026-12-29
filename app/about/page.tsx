@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight, Home, BookOpen, Target, Zap, Award } from 'lucide-react'
 import ChatbotWrapper from '@/components/ChatbotWrapper'
+import { DeveloperCredit } from '@/components/DeveloperCredit'
 
 export default function AboutPage() {
     const features = [
@@ -169,7 +170,11 @@ export default function AboutPage() {
                             <Link href="/" className="hover:text-zinc-900 transition-colors">Trang chủ</Link>
                             <Link href="/learn" className="hover:text-zinc-900 transition-colors">Khóa học</Link>
                         </div>
-                        <p className="text-sm text-zinc-400">© 2024 AnAn Nihongo</p>
+                        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-text-muted">
+                            <span>© 2024 AnAn Nihongo</span>
+                            <span aria-hidden="true">·</span>
+                            <DeveloperCredit />
+                        </div>
                     </div>
                 </div>
             </footer>

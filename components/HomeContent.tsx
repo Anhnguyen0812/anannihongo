@@ -3,6 +3,7 @@
 import { motion } from "framer-motion"
 import { BookOpen, ArrowRight, Target, Zap, Award } from "lucide-react"
 import Link from "next/link"
+import { DeveloperCredit } from "./DeveloperCredit"
 
 import { useAuth } from "@/hooks/useAuth"
 
@@ -168,11 +169,11 @@ export default function HomeContent({ courses }: {
             </section>
 
             {/* Footer */}
-            <footer className="border-t border-zinc-100 bg-zinc-50/50 py-8">
-                <div className="zen-container">
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-                        <p className="text-sm text-zinc-400 text-center w-full">Iu manh 💖💞💞💖</p>
-                    </div>
+            <footer className="border-t border-border bg-background py-3">
+                <div className="zen-container flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                    <span className="text-xs text-text-muted">Iu manh 💖💞💞💖</span>
+                    <span aria-hidden="true" className="text-xs text-text-muted">·</span>
+                    <DeveloperCredit />
                 </div>
             </footer>
         </>
