@@ -35,6 +35,9 @@ export default function RootLayout({
         <ClientProviders>
           {children}
         </ClientProviders>
+        <footer className="border-t border-border bg-background px-4 py-3 text-center text-xs text-text-muted">
+          <span lang="en">App dev by <strong className="font-semibold text-primary">anhngp</strong></span>
+        </footer>
       </body>
     </html>
   );
